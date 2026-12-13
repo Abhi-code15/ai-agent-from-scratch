@@ -4,12 +4,12 @@ Welcome to the comprehensive, step-by-step notes directory for building autonomo
 
 ---
 
-## 🗂️ Notes Structure
+## 🗂️ Notes & Code Structure
 
-| Folder / File | Coverage | Status | Core Topics |
-| :--- | :--- | :---: | :--- |
-| [📁 Foundation/LOGBOOK.md](Foundation/LOGBOOK.md) | **Modules 1 – 12** | ✅ `COMPLETED` | Local Ollama setup, Memory Engineering, System Prompts (RCTEF), Function Calling, Chained Agent Loops, Refactoring & Debug Logging, Token Streaming, Safe Interrupts. |
-| [📄 RAG_LOGBOOK.md](RAG_LOGBOOK.md) | **Module 13 Onwards** | 🚀 `IN PROGRESS` | Retrieval-Augmented Generation (RAG), Vector Embeddings, Chunking Strategies, Vector Stores, Semantic Retrieval, and Agentic RAG. |
+| Track | Notes File | Code Folder | Coverage | Status | Core Topics |
+| :--- | :--- | :--- | :--- | :---: | :--- |
+| **Foundation** | [📁 Foundation/LOGBOOK.md](Foundation/LOGBOOK.md) | [💻 code/Foundation/](../code/Foundation/) | **Modules 1 – 12** | ✅ `COMPLETED` | Local Ollama setup, Memory Engineering, System Prompts (RCTEF), Function Calling, Chained Agent Loops, Refactoring & Debug Logging, Token Streaming, Safe Interrupts. |
+| **RAG** | [📄 RAG_LOGBOOK.md](RAG_LOGBOOK.md) | [💻 code/RAG/](../code/RAG/) | **Module 13 Onwards** | 🚀 `IN PROGRESS` | Retrieval-Augmented Generation (RAG), Vector Embeddings, Chunking Strategies, Vector Stores, Semantic Retrieval, and Agentic RAG. |
 
 ---
 
