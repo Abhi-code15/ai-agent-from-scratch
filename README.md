@@ -5,7 +5,8 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Ollama](https://img.shields.io/badge/Ollama-Local_Inference-000000?style=for-the-badge&logo=ollama&logoColor=white)](https://ollama.com/)
-[![Model](https://img.shields.io/badge/Model-Qwen_2.5_1.5B-FF6F00?style=for-the-badge&logo=ai&logoColor=white)](https://huggingface.co/Qwen/Qwen2.5-1.5B)
+[![Chat Model](https://img.shields.io/badge/Chat_Model-Qwen_2.5_1.5B-FF6F00?style=for-the-badge&logo=ai&logoColor=white)](https://huggingface.co/Qwen/Qwen2.5-1.5B)
+[![Embedding](https://img.shields.io/badge/Embedding-Nomic_Embed_Text-7C4DFF?style=for-the-badge&logo=matrix&logoColor=white)](https://ollama.com/library/nomic-embed-text)
 
 </div>
 
@@ -25,12 +26,14 @@ ai-agent-scratch/
 │   │   ├── stream_tools_test.py     # Streamed tool-call chunk reconstruction test
 │   │   └── utilities/
 │   │       └── utilities.py         # ANSI-colored debug logger
-│   └── RAG/                         # Module 13+: Ready for RAG architecture & scripts
+│   └── RAG/                         # Module 13+: RAG Fundamentals, Embeddings & Retrieval
+│       ├── test_embedding.py        # Single & batch embedding vectors via Ollama (768-D)
+│       └── semantic_search_test.py  # Cosine similarity & semantic matching with NumPy
 ├── notes/
 │   ├── README.md                    # Master notes directory index
-│   ├── Foundation/
-│   │   └── LOGBOOK.md               # Modules 1–12 engineering logbook
-│   └── RAG_LOGBOOK.md               # Module 13+ journal (ready for RAG)
+│   ├── foundation.md                # Modules 1–12 complete engineering notes
+│   ├── RAG.md                       # Module 13+ complete RAG notes & visual diagrams
+│   └── images/                      # Custom visual diagrams for detailed understanding
 ├── DESIGN.md                        # Documentation, Feynman pedagogy & code standards
 ├── requirements.txt                 # Python dependencies
 └── .env.example                     # Environment variable template
@@ -42,13 +45,13 @@ ai-agent-scratch/
 
 | Track | Modules | Code Snapshot | Engineering Notes | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **1. AI Agent Foundations** | Modules 1 – 12 | [`code/Foundation/`](code/Foundation/) | [`notes/Foundation/LOGBOOK.md`](notes/Foundation/LOGBOOK.md) | ✅ `COMPLETED` |
-| **2. RAG & Knowledge Agents** | Module 13+ | [`code/RAG/`](code/RAG/) | [`notes/RAG_LOGBOOK.md`](notes/RAG_LOGBOOK.md) | 🚀 `NEXT UP` |
+| **1. AI Agent Foundations** | Modules 1 – 12 | [`code/Foundation/`](code/Foundation/) | [`notes/foundation.md`](notes/foundation.md) | ✅ `COMPLETED` |
+| **2. RAG & Knowledge Agents** | Module 13+ | [`code/RAG/`](code/RAG/) | [`notes/RAG.md`](notes/RAG.md) | 🚀 `ACTIVE` |
 | **3. MCP (Model Context Protocol)** | Upcoming | `code/MCP/` *(Planned)* | *Planned* | ⏳ `PLANNED` |
 
 ---
 
-## 🚀 Quick Start (Foundation Track)
+## 🚀 Quick Start
 
 1. **Create & activate virtual environment:**
    ```bash
@@ -60,9 +63,19 @@ ai-agent-scratch/
    ```bash
    pip install -r requirements.txt
    ```
-3. **Configure environment variables:**
-   Copy `.env.example` to `.env` and verify your local Ollama settings (`BASE_URL`, `MODEL`).
-4. **Run the streaming AI assistant:**
+3. **Pull local Ollama models:**
    ```bash
+   ollama pull qwen2.5:1.5b
+   ollama pull nomic-embed-text
+   ```
+4. **Configure environment variables:**
+   Copy `.env.example` to `.env` and verify your local Ollama settings (`BASE_URL`, `MODEL`, `EMBED_MODEL`).
+5. **Run Foundation Agent or RAG Experiments:**
+   ```bash
+   # Modules 1–12 Streaming Agent:
    python code/Foundation/simple_ai_assistant.py
+
+   # Module 13 Embeddings & Semantic Search:
+   python code/RAG/test_embedding.py
+   python code/RAG/semantic_search_test.py
    ```

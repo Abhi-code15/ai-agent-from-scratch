@@ -132,7 +132,7 @@ Every section title and bullet must use standard, consistent emoji anchors to es
 ### D. Keyword Highlighting & Formatting Rules
 1. **Function & Variable Names:** Always wrap in code spans (e.g., `run_tool()`, `messages`, `MAX_STEPS`).
 2. **Key Concepts & Patterns:** Bold on first mention with contextual capitalization (e.g., **Single Responsibility Principle**, **Bounded Execution Loop**).
-3. **File Paths:** Always use relative GitHub-compatible repository links (with optional line ranges) so links work cleanly across browsers and clones: `[tools.py](../../code/Foundation/tools.py#L90-L105)`.
+3. **File Paths:** Always use relative GitHub-compatible repository links (with optional line ranges) so links work cleanly across browsers and clones: `[tools.py](../code/Foundation/tools.py#L90-L105)`.
 4. **Structured Tables:** Use clear column headers, centered emojis, and clean dividers for all comparisons.
 
 ---

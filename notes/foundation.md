@@ -1270,7 +1270,7 @@ obj = calls.setdefault(
 
 #### A. Isolated Text Streaming (`stream_test.py`)
 
-[stream_test.py](../../code/Foundation/stream_test.py)
+[stream_test.py](../code/Foundation/stream_test.py)
 
 ```python
 stream = client.chat.completions.create(
@@ -1297,7 +1297,7 @@ for chunk in stream:
 
 #### B. Streamed Tool Call Reconstruction (`stream_tools_test.py`)
 
-[stream_tools_test.py](../../code/Foundation/stream_tools_test.py)
+[stream_tools_test.py](../code/Foundation/stream_tools_test.py)
 
 ```python
 calls = {}  # { index: SimpleNamespace(...) }
@@ -1397,8 +1397,8 @@ Tested on local **Intel Core i3** running `qwen2.5:1.5b` with Ollama:
 
 | Test Script | Prompt Tested | Observed Behavior | Status |
 | :--- | :--- | :--- | :---: |
-| [`stream_test.py`](../../code/Foundation/stream_test.py) | *"Explain what an API is in simple words in about 50 words."* | Immediate typing effect within 1s; complete 30-word response captured in `full_response`. | ✅ **PASS** |
-| [`stream_tools_test.py`](../../code/Foundation/stream_tools_test.py) | *"Tell me the weather of Pune and Delhi."* | Reconstructed 2 tool calls (`call_tje4re9x` for Pune, `call_7ifg5wec` for Delhi) via `SimpleNamespace`; executed via `run_tool()` returning `+22°C` and `+21°C`. | ✅ **PASS** |
+| [`stream_test.py`](../code/Foundation/stream_test.py) | *"Explain what an API is in simple words in about 50 words."* | Immediate typing effect within 1s; complete 30-word response captured in `full_response`. | ✅ **PASS** |
+| [`stream_tools_test.py`](../code/Foundation/stream_tools_test.py) | *"Tell me the weather of Pune and Delhi."* | Reconstructed 2 tool calls (`call_tje4re9x` for Pune, `call_7ifg5wec` for Delhi) via `SimpleNamespace`; executed via `run_tool()` returning `+22°C` and `+21°C`. | ✅ **PASS** |
 
 ---
 
@@ -1428,7 +1428,7 @@ Tested on local **Intel Core i3** running `qwen2.5:1.5b` with Ollama:
   2. **Streaming Loop Encapsulation (`stream_chat`):** Decoupling API stream consumption, live token printing, and tool chunk aggregation into a standalone helper function.
   3. **History Reconstruction (`build_tool_calls_payload`):** Converting parsed `SimpleNamespace` objects into the OpenAI-compliant dictionary payload required by the model in subsequent conversational steps.
   4. **Production Safe Interrupts (`KeyboardInterrupt`):** Trapping terminal `SIGINT` signals mid-stream so generation stops cleanly without crashing the CLI session or corrupting conversation memory.
-- **Lecture Context:** In Video 11, we experimented with streaming in standalone test scripts. In Video 12, we bring both text and tool streaming together inside [simple_ai_assistant.py](../../code/Foundation/simple_ai_assistant.py), concluding the foundational agent loop architecture before moving on to Retrieval-Augmented Generation (RAG).
+- **Lecture Context:** In Video 11, we experimented with streaming in standalone test scripts. In Video 12, we bring both text and tool streaming together inside [simple_ai_assistant.py](../code/Foundation/simple_ai_assistant.py), concluding the foundational agent loop architecture before moving on to Retrieval-Augmented Generation (RAG).
 
 ---
 
@@ -1579,7 +1579,7 @@ In production conversational agents:
 
 #### A. Complete `stream_chat()` Implementation
 
-[simple_ai_assistant.py](../../code/Foundation/simple_ai_assistant.py#L56-L117)
+[simple_ai_assistant.py](../code/Foundation/simple_ai_assistant.py#L56-L117)
 
 ```python
 def stream_chat(messages_history):
@@ -1650,7 +1650,7 @@ def stream_chat(messages_history):
 
 #### B. Streamlined Agent Loop
 
-[simple_ai_assistant.py](../../code/Foundation/simple_ai_assistant.py#L141-L176)
+[simple_ai_assistant.py](../code/Foundation/simple_ai_assistant.py#L141-L176)
 
 ```python
 # The Agent Loop: Allows chained (sequential) tool calls up to MAX_STEPS
@@ -1692,7 +1692,7 @@ for step in range(MAX_STEPS):
 
 | Architectural Feature | Before (Phase 7 - Standalone Tests) | After (Phase 8 - Full Integration) | Operational Benefit |
 | :--- | :--- | :--- | :--- |
-| **Stream Placement** | Isolated in test files (`stream_test.py`) | Fully integrated into [simple_ai_assistant.py](../../code/Foundation/simple_ai_assistant.py) | Full agent loop now delivers commercial-grade typing latency. |
+| **Stream Placement** | Isolated in test files (`stream_test.py`) | Fully integrated into [simple_ai_assistant.py](../code/Foundation/simple_ai_assistant.py) | Full agent loop now delivers commercial-grade typing latency. |
 | **Label Rendering** | Hardcoded print before stream | Stateful `label_printed` flag | Eliminates duplicate prefixes across incoming chunks. |
 | **History Serialization** | Not handled; test script ended | `build_tool_calls_payload()` helper | Formats `SimpleNamespace` objects into valid OpenAI assistant messages. |
 | **Interrupt Handling** | Unhandled `KeyboardInterrupt` crashes CLI | Safe `try...except` trap in `stream_chat` | User can halt generation anytime with `Ctrl+C` without terminating session. |
