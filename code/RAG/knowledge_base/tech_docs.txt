@@ -1,0 +1,11 @@
+Tech Docs - Production Deployment Window
+Production deployments are allowed only Tuesday through Thursday between 10:00 AM and 2:00 PM. Friday deployments are strictly prohibited.
+
+Tech Docs - Code Review Policy
+Every pull request must pass automated unit tests and receive at least 2 peer approvals before merging into the main branch.
+
+Tech Docs - API Versioning
+All public REST endpoints must carry explicit major version prefixes such as /api/v1/ or /api/v2/ with backwards compatibility guaranteed for 12 months.
+
+Tech Docs - Secret Management
+API keys and database credentials must never be hardcoded in source files and should only be loaded via .env files or a secrets manager.

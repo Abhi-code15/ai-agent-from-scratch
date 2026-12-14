@@ -173,13 +173,15 @@ Every new milestone added to `LOGBOOK.md` **must strictly follow this exact 11-p
 
 ---
 
-### 2. 🧠 The Feynman Intuition (Explain Like I'm 12)
+### 2. 💡 Bonus Tips (Quick Summary, Hinglish Intuition & Real-World Example)
 
-<Provide a vivid, relatable real-world analogy. No jargon. Break down the core mechanism into an intuitive mental model.>
+> [!TIP]
+> **💡 Bonus Tips:**
+> - **Quick Summary:** <2-3 crisp sentences summarizing the core mechanism without fluff.>
+> - **Intuition (Hinglish):** <Short, punchy Hinglish mental hook so the idea sticks directly in mind.>
+> - **Real-World Example:** <1-2 lines showing a concrete everyday or production example.>
 
-> [!NOTE]
-> **The Real-World Analogy:**  
-> <Analogy text here, e.g., Imagine you are a detective...>
+*(Note: Keep notes in clear, simple English. Do NOT add long standalone intuition sections. Place compact **Bonus Tips** boxes after finishing key topics as needed.)*
 
 ---
 
@@ -252,14 +254,29 @@ flowchart TD
 
 ### 9. 🎓 Technical Interview Flashcards
 
-**Q1: <Core conceptual interview question>?**  
-> **Answer:** <Crisp, confident, technically sound answer in 2-3 sentences.>
+**Q1: <Core conceptual interview question>?**
+<details>
+<summary>Click to reveal answer</summary>
 
-**Q2: <Practical implementation interview question>?**  
-> **Answer:** <Crisp, confident, technically sound answer in 2-3 sentences.>
+> <Crisp, confident, technically sound answer in 2-3 sentences.>
 
-**Q3: <Architectural trade-off interview question>?**  
-> **Answer:** <Crisp, confident, technically sound answer in 2-3 sentences.>
+</details>
+
+**Q2: <Practical implementation interview question>?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> <Crisp, confident, technically sound answer in 2-3 sentences.>
+
+</details>
+
+**Q3: <Architectural trade-off interview question>?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> <Crisp, confident, technically sound answer in 2-3 sentences.>
+
+</details>
 
 ---
 

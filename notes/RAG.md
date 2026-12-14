@@ -21,7 +21,6 @@
 
 ---
 
-
 ## 🚀 [Phase 9] - Start Building RAG: Embeddings, Pooling & Cosine Similarity
 
 <div align="center">
@@ -386,5 +385,307 @@ Tested locally on **Intel Core i3** running Ollama `nomic-embed-text:latest` (27
 | [`code/RAG/test_embedding.py`](../code/RAG/test_embedding.py) | 3 strings (`"I am a good person"`, `"Python is a good language"`, `"He is a good coder"`) | Returned 3 independent vectors, each with **768 dimensions**; printed clean 5-element slices per vector. | ✅ **PASS** |
 | [`code/RAG/semantic_search_test.py`](../code/RAG/semantic_search_test.py) *(Related)* | `"Python is a programming language"` vs.<br>`"Python is used to write AI related code snippets"` | **Cosine Similarity = `0.70`** (High semantic alignment) | ✅ **PASS** |
 | [`code/RAG/semantic_search_test.py`](../code/RAG/semantic_search_test.py) *(Unrelated)* | `"Python is a programming language"` vs.<br>`"I love eating apples every morning"` | **Cosine Similarity = `0.33`** (Low unrelated score) | ✅ **PASS** |
+
+---
+
+
+---
+
+## 🚀 [Phase 10] - Building the Knowledge Base & Exposing Unchunked RAG Limitations
+
+<div align="center">
+
+[![Module](https://img.shields.io/badge/Module-14-E53935?style=for-the-badge)](#)
+[![Status](https://img.shields.io/badge/Status-COMPLETED-00C853?style=for-the-badge)](#)
+[![Topic](https://img.shields.io/badge/Topic-Knowledge_Base_%26_Document_Search-1E88E5?style=for-the-badge)](#)
+[![Model](https://img.shields.io/badge/Embedding-Nomic_768D-7C4DFF?style=for-the-badge)](#)
+[![Experiment](https://img.shields.io/badge/Design-Naive_RAG_Baseline-FF6F00?style=for-the-badge)](#)
+
+</div>
+
+> **Milestone Focus:** Module 14 — *Building a Corporate Knowledge Base, Document-Level Semantic Search & Why Chunking Is Needed*  
+> **Status:** `COMPLETED`  
+> **Prerequisites:** [Module 13: RAG Embeddings, Pooling & Semantic Search](#phase-9---start-building-rag-embeddings-pooling--cosine-similarity)  
+> **Code Location:** [`code/RAG/doc_search.py`](../code/RAG/doc_search.py) & [`code/RAG/knowledge_base/`](../code/RAG/knowledge_base/)  
+> **Hardware Profile:** Intel Core i3 (CPU Inference, Local Ollama, 0 API Cost)  
+
+---
+
+### 1. 🎯 Learning Objectives & Context
+
+- **RAG Big Picture:** Review the complete retrieval flow: user query $\rightarrow$ query embedding $\rightarrow$ match against knowledge base embeddings $\rightarrow$ attach matching context to prompt $\rightarrow$ LLM answers accurately.
+- **Why Build Without Chunking First?** Intentionally build a **naive (unchunked)** RAG pipeline (`1 full document = 1 embedding vector`) first so you *feel* why chunking is mandatory instead of just memorizing the rule.
+- **Build a Real Knowledge Base (`KB_FOLDER`):** Create 7 internal company policy text files (`leave_policy.txt`, `medical_policy.txt`, `hiring_process.txt`, `hr_docs.txt`, `rca_docs.txt`, `tech_docs.txt`, `travel_expense.txt`) and configure `KB_FOLDER` in `.env`.
+- **Safe Cross-OS File Ingestion:** Master `os.listdir()`, `sorted()`, `os.path.join()`, `with open(...)`, and why `encoding="utf-8"` is critical on Windows vs. Linux/macOS.
+- **Document Search & Ranking:** Build `load_documents()`, `add_embeddings()`, `search()` (using custom `lambda` descending sort + `results[:top_k]`), and `test()`.
+- **Diagnose the 4 Limitations of Unchunked RAG:** Expose Blurry Vectors, Slow Startup Re-Loading, Context Window Overload, and the False-Positive Top-$K$ Trap.
+
+---
+
+### 2. 🗺️ Visual Architecture & The 4 Flaws
+
+#### A. Document-Level RAG Pipeline (`doc_search.py`)
+![Module 14 Document Search Pipeline](images/doc_search_pipeline.jpg)
+
+#### B. Execution Flow (Naive Search Loop)
+```mermaid
+flowchart LR
+    KB["📂 knowledge_base/<br/>(7 .txt Policy Files)"] --> L["📖 load_documents()<br/>(sorted + encoding='utf-8')"]
+    L --> E["🧠 add_embeddings()<br/>(1 Full File = 1 768-D Vector)"]
+    Q["👤 User Query:<br/>'How many days for maternity leave?'"] --> QE["🔢 Query Vector (768-D)"]
+    E --> S["📐 search(top_k=3)<br/>Cosine Similarity + Lambda Sort"]
+    QE --> S
+    S --> R["📊 Ranked Matches:<br/>1. leave_policy.txt (0.69)<br/>2. medical_policy.txt (0.54)<br/>3. travel_expense.txt (0.52)"]
+```
+
+---
+
+### 3. 🔍 Step-by-Step Concept Breakdown (In Lecture Order)
+
+#### A. Recap & Why We Skip Chunking First
+In [Module 13](#phase-9---start-building-rag-embeddings-pooling--cosine-similarity), we mastered embeddings, cosine similarity, and semantic search. Now we build our **Knowledge Base (KB)**.
+
+Normally, production RAG splits each file into small **chunks** ($C_1, C_2, C_3$) and embeds every chunk. However, in this module we deliberately embed **the entire file as ONE single vector** (`D1 -> 1 vector`, `D2 -> 1 vector`, ...). Why? Because seeing the exact bugs this causes makes the reason for chunking unforgettable!
+
+> [!TIP]
+> **💡 Bonus Tips — Whole-Document RAG:**
+> - **Quick Summary:** We intentionally create a simple baseline where each `.txt` file gets a single 768-D vector so we can test semantic ranking and watch where whole-file RAG breaks down.
+> - **Intuition (Hinglish):** *Seedha shortcut rattne ke bajaye pehle bina chunking ke RAG bana ke dekho — jab khud problem dikhegi (poora book bhejna vs 2 line bhejna), tab chunking kyun zaroori hai woh humesha ke liye dimaag mein baith jayega!*
+> - **Real-World Example:** Like storing only **one** summary tag for an entire 500-page employee handbook instead of indexing each chapter separately.
+
+---
+
+#### B. Creating the Company Knowledge Base (`KB_FOLDER`)
+We create a folder [`code/RAG/knowledge_base/`](../code/RAG/knowledge_base/) containing **7 corporate documents** for a sample company (*Zorvex Technologies*):
+
+| File Name | Contents Covered |
+| :--- | :--- |
+| `hiring_process.txt` | 5 interview stages, 5-day offer timeline, referral bonus, background verification |
+| `hr_docs.txt` | Working hours, 3-day hybrid model, probation notice period, appraisal cycle |
+| `leave_policy.txt` | Casual leave (12 days), earned leave, sick leave (10 days), maternity (26 weeks) & paternity leave |
+| `medical_policy.txt` | 500,000 INR group insurance, dependents, cashless hospitals, maternity delivery cover |
+| `rca_docs.txt` | P0/P1 outage severity, 48-hour blameless postmortem, escalation paths |
+| `tech_docs.txt` | Tue–Thu deployment windows, PR peer reviews, API versioning, secret hygiene |
+| `travel_expense.txt` | 14-day flight rule, hotel caps (6,000 / 4,000 INR), 1,200 INR daily meal per diem |
+
+We save the folder location in `.env`:
+```env
+KB_FOLDER="code/RAG/knowledge_base"
+```
+
+---
+
+#### C. Loading Documents & Why `encoding="utf-8"` Matters (`load_documents`)
+We read every `.txt` file into a Python list of dictionaries:
+
+```python
+[
+    {
+        "source": "leave_policy.txt",
+        "text": "Leave Policy - Casual Leave\nEvery employee at Zorvex...\n\nLeave Policy - Earned Leave..."
+    },
+    ...
+]
+```
+
+Notice `\n` marks a normal line break (title to paragraph) and `\n\n` marks a blank line between sections.
+
+##### Crucial Python Engineering Details:
+1. **`sorted(os.listdir(folder))`:** Lists all filenames inside `KB_FOLDER` in deterministic alphabetical order.
+2. **`if not name.endswith(".txt"): continue`:** Safety filter so non-text files are skipped.
+3. **`os.path.join(folder, name)`:** Safely joins directory and filename across Windows (`\`) and Linux/macOS (`/`).
+4. **`with open(path, "r", encoding="utf-8") as f:`:**
+   - **`with`:** Guarantees the file is automatically closed when reading finishes (even if an error happens).
+   - **`"r"`:** Opens the file in read-only mode.
+   - **`encoding="utf-8"`:** Computers store files as raw bytes (`0101...`), not letters. Without specifying `"utf-8"` as the standard translation rulebook, symbols like `₹` can decode differently on Windows vs. Linux and crash with `UnicodeDecodeError`.
+
+> [!TIP]
+> **💡 Bonus Tips — `encoding="utf-8"` & `with open`:**
+> - **Quick Summary:** Always wrap file reads in `with open(..., "r", encoding="utf-8")` so resources auto-close and special symbols never break across operating systems.
+> - **Intuition (Hinglish):** *Computer ko ABCD samajh nahi aata, usko sirf 0 aur 1 (bytes) dikhte hain. `encoding="utf-8"` ek universal dictionary/rulebook hai jo Windows, Mac aur Linux sabko batata hai ki har byte ka matlab exact wahi character hai (jaise `₹` symbol).*
+> - **Real-World Example:** Opening a CSV or HR document containing `₹50,000` or curly quotes on a Windows server without `utf-8` often throws a `UnicodeDecodeError: 'charmap' codec can't decode byte` crash in production.
+
+---
+
+#### D. Adding Embeddings & Searching (`add_embeddings` + `search`)
+1. **`add_embeddings(documents)`:** Loops over each document dictionary, embeds the full `doc["text"]`, and attaches `doc["vector"]` (768 floats).
+2. **`search(query, documents, top_k=3)`:**
+   - Converts the user query into `query_vector`.
+   - Calculates `cosine_similarity(query_vector, doc["vector"])` for every document.
+   - Collects `{"score", "source", "text", "size"}` into `results`.
+   - Sorts descending using a custom Python lambda key:
+     ```python
+     results.sort(key=lambda record: record["score"], reverse=True)
+     return results[:top_k]
+     ```
+
+> [!TIP]
+> **💡 Bonus Tips — Custom Lambda Sorting:**
+> - **Quick Summary:** `results.sort()` doesn't know how to sort a list of dictionaries on its own; passing `key=lambda record: record["score"], reverse=True` sorts highest similarity first, and `results[:top_k]` slices the top matches.
+> - **Intuition (Hinglish):** *`results` ek dictionary ki list hai — Python confuse ho jayega ki score se sort kare ya filename se! `lambda record: record["score"]` ek chhota inline rule hai jo bolta hai: "sirf `score` dekh ke bade se chhota (`reverse=True`) arrange kar do."*
+> - **Real-World Example:** Sorting an e-commerce search result list of product dictionaries by `rating` or `price` descending, then taking the top 3 items (`[:3]`).
+
+---
+
+#### E. The 4 Fatal Limitations of Unchunked RAG
+
+![4 Limitations of Unchunked RAG](images/unchunked_rag_limitations.jpg)
+
+Testing [`code/RAG/doc_search.py`](../code/RAG/doc_search.py) worked nicely on tiny 14-line demo files, **but exposed 4 serious production flaws**:
+
+1. **Problem 1 — One Embedding Per Document Is "Blurry":**
+   - `leave_policy.txt` covers 5 unrelated topics (Casual, Earned, Sick, Maternity, Disciplinary action). Compressing a huge multi-topic file into **one single 768-D vector** blurs all those details together into a vague average.
+   - *Fix:* Split documents into **chunks** (one topic/section per chunk).
+
+2. **Problem 2 — Re-Loading & Re-Embedding on Every Restart Is Slow:**
+   - Every time our agent restarts, `load_documents()` and `add_embeddings()` run again from scratch. With 7 small files this takes seconds; with 10,000 company PDFs it becomes unusable!
+   - *Fix:* Compute embeddings once and save them locally to disk (JSON / Vector Store), loading straight from disk on future restarts.
+
+3. **Problem 3 — Sending Too Much Text Overflows & Distracts the LLM:**
+   - When the user only asked about **maternity leave** (2 lines in `leave_policy.txt`), whole-document retrieval passes the **entire file** into the prompt. Real enterprise docs are hundreds of pages long—exceeding the **context window limit**, slowing down inference, and distracting small models (`qwen2.5:1.5b` / `qwen3:4b`).
+   - *Fix:* Send only the small, focused **chunks** that actually match the question.
+
+4. **Problem 4 — The "Best Score" Always Exists (False-Positive Trap):**
+   - Look what happened when we asked an irrelevant question: `"Who is my best friend in my office?"`
+   - Even though **no document** mentions your best friend, `top_k=3` still forced 3 documents back (`hr_docs.txt` scored `0.49`)! If sent blindly to the LLM, the model gets confused or hallucinates.
+   - *Fix:* Add a **minimum similarity threshold check**; if the top score is below the threshold, inform the user *"Nothing in the knowledge base relates to your query"* and do not inject noise into the LLM prompt.
+
+> [!TIP]
+> **💡 Bonus Tips — Why These 4 Flaws Matter:**
+> - **Quick Summary:** Whole-document RAG gives blurry vectors, wastes startup time re-embedding, floods the LLM prompt with irrelevant text, and blindly returns "top matches" even for out-of-domain questions.
+> - **Intuition (Hinglish):** *1) Poori kitaab ka ek vector = dhundhla photo; 2) Har baar shuru se embed karna = roz roz syllabus naye se likhna; 3) 2 line ke answer ke liye poori book LLM ko dena = model confuse & slow; 4) Agar question out-of-syllabus ho tab bhi Top-3 return karna = galat context bhejna!*
+> - **Real-World Example:** On a customer support bot, asking *"Who won yesterday's cricket match?"* should trigger a fallback *"No company docs found"* instead of feeding the Refund Policy into the prompt just because it scored `0.41`!
+
+---
+
+### 4. 💻 Code Walkthrough & Line-by-Line Anatomy
+
+Implementation: [`code/RAG/doc_search.py`](../code/RAG/doc_search.py)
+
+```python
+def load_documents(folder: str = KB_FOLDER) -> list:
+    """Reads all .txt files from the knowledge base folder using UTF-8 encoding."""
+    documents = []
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".txt"):
+            continue
+        path = os.path.join(folder, name)
+        with open(path, "r", encoding="utf-8") as f:
+            documents.append({"source": name, "text": f.read()})
+    return documents
+
+
+def add_embeddings(documents: list) -> list:
+    """Generates and attaches one full-document embedding vector per document."""
+    for doc in documents:
+        vector = get_embedding(doc["text"])
+        doc["vector"] = vector
+    return documents
+
+
+def search(query: str, documents: list, top_k: int = 3) -> list:
+    """Searches the top-k matching documents for a given user query."""
+    query_vector = get_embedding(query)
+    results = []
+    for doc in documents:
+        score = cosine_similarity(query_vector, doc["vector"])
+        results.append({
+            "score": score,
+            "source": doc["source"],
+            "text": doc["text"],
+            "size": len(doc["text"]),
+        })
+    results.sort(key=lambda record: record["score"], reverse=True)
+    return results[:top_k]
+```
+
+#### 🔍 Key Code Highlights:
+- **`doc["vector"] = vector`:** Enriches each document dictionary in-place so filename, raw text, and 768-D vector stay grouped cleanly together.
+- **`len(doc["text"])`:** Tracks document character size so we can directly observe how much bloated text whole-file retrieval pulls in (`903 characters` vs. a ~180-char chunk later).
+- **`test(user_query, documents, top_k=3)`:** Clean test runner printing `f"{record['score']:.2f} - {record['source']} ({record['size']} characters)"`.
+
+---
+
+### 5. 🧩 Before vs. After Code Evolution Matrix
+
+| Feature / Pattern | Module 13 (`semantic_search_test.py`) | Module 14 (`doc_search.py`) | Next Target (Module 15: Chunking) |
+| :--- | :--- | :--- | :--- |
+| **Data Source** | 3 hardcoded Python strings | 7 external `.txt` files in `knowledge_base/` | Split documents into logical section chunks |
+| **Granularity** | Single sentence per vector | 1 entire document = 1 vector (Blurry) | 1 focused section = 1 crisp vector |
+| **Storage & Boot** | Ephemeral variables | Re-loaded & re-embedded every run | Saved to disk (`vector_store.json`) |
+| **Ranking** | Printed 2 manual scores | Full loop + `lambda` descending sort + `[:top_k]` | Thresholded chunk ranking |
+
+---
+
+### 6. 🏆 The 3 Golden Takeaways
+
+1. **Always Use `encoding="utf-8"` with `with open`:** Guarantees cross-platform consistency and prevents file descriptor leaks or symbol decoding crashes.
+2. **Never Embed Huge Multi-Topic Files into One Vector:** Whole-document vectors blur specific details and overload LLM context limits; **chunking** is mandatory.
+3. **Top-$K$ Needs a Relevance Threshold:** "Highest score" does not mean "relevant"—always guard against out-of-domain queries returning low-scoring garbage.
+
+---
+
+### 7. ⚠️ Common Traps & Real-World Gotchas
+
+1. **The OS Character Encoding Crash (`UnicodeDecodeError`):**
+   - *Problem:* `open(path, "r")` works on Linux/macOS but fails on Windows when reading `₹`, em-dashes, or curly quotes.
+   - *Fix:* Always write `open(path, "r", encoding="utf-8")`.
+2. **The Ollama Connection Refused Trap (`WinError 10061`):**
+   - *Problem:* Calling `get_embedding()` fails with `APIConnectionError` if the local Ollama daemon isn't running.
+   - *Fix:* Ensure `ollama serve` is active in the background before running RAG scripts.
+3. **The Irrelevant Query Context Pollution Trap:**
+   - *Problem:* Asking `"Who is my best friend in office?"` returns `hr_docs.txt` (`0.49`), tricking the LLM into answering off-topic nonsense.
+   - *Fix:* Filter results below a minimum similarity threshold before passing context to the LLM.
+
+---
+
+### 8. 🎓 Technical Interview Questions (Click to Reveal)
+
+**Q1: What are the key steps of a RAG pipeline from raw documents to final answer?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> 1. Load documents from the Knowledge Base and split them into **chunks**.
+> 2. Convert each chunk into tokens $\rightarrow$ token IDs $\rightarrow$ **embedding vectors** (stored for search).
+> 3. Embed the incoming **user query** using the **exact same embedding model**.
+> 4. Compare vectors via **Cosine Similarity** (or a Vector DB index), filter/retrieve top relevant chunks, and inject them into the LLM prompt to synthesize a grounded answer.
+
+</details>
+
+**Q2: Why does embedding an entire large document into one vector hurt RAG accuracy?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Because pooling hundreds of unrelated sections into a single 768-D vector averages their meanings together, creating a **blurry vector** with weak similarity to specific queries. Additionally, injecting a whole multi-page file floods the LLM's context window, slows inference, and distracts smaller models.
+
+</details>
+
+**Q3: Why is `top_k` retrieval dangerous on its own without a similarity score threshold?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> `results[:top_k]` mathematically guarantees returning $K$ documents even if the user asks an out-of-domain question (`0.49` similarity or lower). Passing unrelated documents into the prompt causes model confusion and hallucinations instead of a clean *"Information not found in knowledge base"* fallback.
+
+</details>
+
+**Q4: Why should you always pass `encoding="utf-8"` when opening `.txt` files in Python?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Without an explicit encoding, Python relies on the operating system's default locale (e.g., `cp1252` on Windows vs. `utf-8` on Linux/macOS), causing `UnicodeDecodeError` or corrupted symbols when reading currency signs, emojis, or special punctuation.
+
+</details>
+
+---
+
+### 9. 🧪 Live Verification & Test Matrix
+
+Tested locally on **Intel Core i3** running Ollama `nomic-embed-text:latest` with `KB_FOLDER="code/RAG/knowledge_base"`:
+
+| Test Case / Query | Observed Top-3 Output (`doc_search.py`) | Key Insight | Status |
+| :--- | :--- | :--- | :---: |
+| **KB Ingestion (`load_documents` + `add_embeddings`)** | `We have embedded 7 documents.` | Clean UTF-8 load across all 7 corporate files | ✅ **PASS** |
+| **Query 1 (Valid Policy):**<br>`"How many days I will get for maternity leave ?"` | `0.69` — `leave_policy.txt` (`903 chars`)<br>`0.54` — `medical_policy.txt` (`775 chars`)<br>`0.52` — `travel_expense.txt` (`670 chars`) | Correctly ranked `leave_policy.txt` #1 and `medical_policy.txt` #2 | ✅ **PASS** |
+| **Query 2 (Out-of-Domain):**<br>`"Who is my best friend in my office?"` | `0.49` — `hr_docs.txt` (`689 chars`)<br>`0.43` — `leave_policy.txt` (`903 chars`)<br>`0.42` — `hiring_process.txt` (`677 chars`) | Confirms **Problem #4**: Top-3 forces unrelated docs unless thresholded | ✅ **PASS** |
 
 ---

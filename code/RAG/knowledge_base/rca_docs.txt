@@ -1,0 +1,11 @@
+RCA Docs - Incident Severity Levels
+Severity 1 (P0) indicates complete production outage affecting all customers and requires immediate response within 15 minutes.
+
+RCA Docs - Blameless Postmortem
+Every P0 or P1 outage requires a blameless Root Cause Analysis document published within 48 hours of service restoration.
+
+RCA Docs - Action Items Tracking
+All corrective and preventive action items identified during an RCA must be assigned owners and Jira deadlines before closing the incident.
+
+RCA Docs - Escalation Path
+If an outage remains unresolved after 30 minutes, the on-call engineer must escalate immediately to the Engineering Manager and VP of Infrastructure.

@@ -26,9 +26,11 @@ ai-agent-scratch/
 │   │   ├── stream_tools_test.py     # Streamed tool-call chunk reconstruction test
 │   │   └── utilities/
 │   │       └── utilities.py         # ANSI-colored debug logger
-│   └── RAG/                         # Module 13+: RAG Fundamentals, Embeddings & Retrieval
+│   └── RAG/                         # Module 13+: RAG Fundamentals, Knowledge Base & Retrieval
+│       ├── knowledge_base/          # Company policy documents (7 .txt files)
 │       ├── test_embedding.py        # Single & batch embedding vectors via Ollama (768-D)
-│       └── semantic_search_test.py  # Cosine similarity & semantic matching with NumPy
+│       ├── semantic_search_test.py  # Cosine similarity & semantic matching with NumPy
+│       └── doc_search.py            # Module 14: Naive document-level KB search & limitation demo
 ├── notes/
 │   ├── README.md                    # Master notes directory index
 │   ├── foundation.md                # Modules 1–12 complete engineering notes
@@ -78,4 +80,7 @@ ai-agent-scratch/
    # Module 13 Embeddings & Semantic Search:
    python code/RAG/test_embedding.py
    python code/RAG/semantic_search_test.py
+
+   # Module 14 Document-Level RAG Demo:
+   python code/RAG/doc_search.py
    ```

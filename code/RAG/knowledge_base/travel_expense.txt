@@ -1,0 +1,11 @@
+Travel Expense - Flight Booking
+Domestic flights must be booked at least 14 days in advance using the corporate travel portal. Economy class is standard for all domestic trips.
+
+Travel Expense - Hotel Accommodation
+Reimbursement for hotel stays is capped at 6,000 rupees per night in metro cities and 4,000 rupees per night in tier-2 cities.
+
+Travel Expense - Daily Meal Allowance
+Employees traveling on business receive a daily meal per diem of up to 1,200 rupees per day upon submitting valid GST receipts.
+
+Travel Expense - Submission Deadline
+All travel reimbursement claims must be submitted in the finance portal within 15 days of returning from the business trip.
