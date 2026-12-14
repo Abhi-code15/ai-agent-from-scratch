@@ -26,11 +26,12 @@ ai-agent-scratch/
 │   │   ├── stream_tools_test.py     # Streamed tool-call chunk reconstruction test
 │   │   └── utilities/
 │   │       └── utilities.py         # ANSI-colored debug logger
-│   └── RAG/                         # Module 13+: RAG Fundamentals, Knowledge Base & Retrieval
-│       ├── knowledge_base/          # Company policy documents (7 .txt files)
+│   └── RAG/                         # Module 13+: RAG Fundamentals, Chunking & Persistence
+│       ├── knowledge_base/          # Company policy documents (7 .txt files + vector_store.json)
 │       ├── test_embedding.py        # Single & batch embedding vectors via Ollama (768-D)
 │       ├── semantic_search_test.py  # Cosine similarity & semantic matching with NumPy
-│       └── doc_search.py            # Module 14: Naive document-level KB search & limitation demo
+│       ├── doc_search.py            # Module 14: Naive document-level KB search & limitation demo
+│       └── chunk_search.py          # Module 15: Section chunking (\n\n) & vector_store.json persistence
 ├── notes/
 │   ├── README.md                    # Master notes directory index
 │   ├── foundation.md                # Modules 1–12 complete engineering notes
@@ -83,4 +84,7 @@ ai-agent-scratch/
 
    # Module 14 Document-Level RAG Demo:
    python code/RAG/doc_search.py
+
+   # Module 15 Chunked RAG + Vector Persistence:
+   python code/RAG/chunk_search.py
    ```

@@ -689,3 +689,278 @@ Tested locally on **Intel Core i3** running Ollama `nomic-embed-text:latest` wit
 | **Query 2 (Out-of-Domain):**<br>`"Who is my best friend in my office?"` | `0.49` — `hr_docs.txt` (`689 chars`)<br>`0.43` — `leave_policy.txt` (`903 chars`)<br>`0.42` — `hiring_process.txt` (`677 chars`) | Confirms **Problem #4**: Top-3 forces unrelated docs unless thresholded | ✅ **PASS** |
 
 ---
+
+
+## 🚀 [Phase 11] - Fix Naive RAG: Section Chunking & Persistent Vector Store
+
+<div align="center">
+
+[![Module](https://img.shields.io/badge/Module-15-E53935?style=for-the-badge)](#)
+[![Status](https://img.shields.io/badge/Status-COMPLETED-00C853?style=for-the-badge)](#)
+[![Topic](https://img.shields.io/badge/Topic-Chunking_%26_Vector_Store_Persistence-1E88E5?style=for-the-badge)](#)
+[![Model](https://img.shields.io/badge/Embedding-Nomic_768D-7C4DFF?style=for-the-badge)](#)
+[![Persistence](https://img.shields.io/badge/Storage-vector__store.json-FF6F00?style=for-the-badge)](#)
+
+</div>
+
+> **Milestone Focus:** Module 15 — *Document Chunking Strategies, Section Splitting (`\n\n`) & Saving Embeddings to Disk (`vector_store.json`)*  
+> **Status:** `COMPLETED`  
+> **Prerequisites:** [Module 14: Building the Knowledge Base & Unchunked RAG Limitations](#phase-10---building-the-knowledge-base--exposing-unchunked-rag-limitations)  
+> **Code Location:** [`code/RAG/chunk_search.py`](../code/RAG/chunk_search.py) & [`code/RAG/knowledge_base/vector_store.json`](../code/RAG/knowledge_base/vector_store.json)  
+> **Hardware Profile:** Intel Core i3 (CPU Inference, Local Ollama, 0 API Cost)  
+
+---
+
+### 1. 🎯 Learning Objectives & Context
+
+- **Multi-Intent Queries & Why Chunking Is Mandatory:** See why a single question spanning two documents (*hospitalization leave days* + *reimbursed costs*) breaks naive document-level RAG whether `top_k=1` or `top_k=2`.
+- **Chunk Definition & Sizing Guidelines:** Learn what makes a good chunk (*focused enough to match a query, complete enough to stand alone*) and industry sizing strategies (512–1024 tokens, recursive splitting, and chunk overlap).
+- **Section-Level Chunking (`\n\n`):** Inspect how files store hidden newlines (`\n` and `\n\n`), build `chunk_document()` and `create_chunks()` using `chunks.extend(...)`, and attach `chunk_id` metadata alongside `source`, `text`, and `vector`.
+- **Solve the Restart Bottleneck (`vector_store.json`):** Implement `save_vector_store()` (`json.dump(..., indent=4)`) and `load_vector_store()` (`json.load()`) controlled via `VECTOR_STORE_FILE` in `.env` so restarts load instantly from disk.
+- **Analyze Remaining Production Limitations:** Understand vector store staleness, embedding model mismatch (`768-D` vs `1024-D` like `mxbai-embed-large`) with `"embed_model_used"` metadata fix, and batch embedding (`input=[...]` vs 1-by-1 HTTP calls).
+
+---
+
+### 2. 🗺️ Visual Architecture & Persistence Flow
+
+#### A. Why Chunking Solves Multi-Intent Queries
+![Why Chunking Solves Multi-Intent Queries](images/chunking_multi_intent.jpg)
+
+#### B. Persistent Vector Store Lifecycle & Limitations
+![Vector Store Persistence & Scaling Limits](images/vector_store_persistence.jpg)
+
+#### C. Data Flow (`chunk_search.py`)
+```mermaid
+flowchart TD
+    Start["🚀 Run chunk_search.py"] --> Check{"os.path.exists(VECTOR_STORE_FILE)?"}
+    Check -- "YES (Warm Start)" --> Load["⚡ load_vector_store()<br/>json.load(f)"]
+    Check -- "NO (Cold Start)" --> Docs["📂 load_documents(KB_FOLDER)"]
+    Docs --> Split["✂️ create_chunks() -> chunk_document()<br/>Split on '\\n\\n' (1 Section = 1 Chunk)"]
+    Split --> Embed["🧠 add_embeddings()<br/>768-D Vector per Chunk"]
+    Embed --> Save["💾 save_vector_store()<br/>json.dump(..., indent=4)"]
+    Load --> Search["📐 search(query, chunks, top_k=3)"]
+    Save --> Search
+```
+
+---
+
+### 3. 🔍 Step-by-Step Concept Breakdown (In Lecture Order)
+
+#### A. Why Whole-Document RAG Fails Multi-Intent Queries
+Suppose a user asks:
+> *"How many days of leave can I take if I'm hospitalized, and what costs are covered?"*
+
+This single prompt hides **two separate intents**:
+1. **Leave days** $\rightarrow$ located inside `leave_policy.txt` (similarity `0.74` as a whole file).
+2. **Hospital costs covered** $\rightarrow$ located inside `medical_policy.txt` (similarity `0.78` as a whole file).
+
+Look at the dilemma without chunking:
+- If `top_k = 1`: Only `medical_policy.txt` wins—the LLM never gets the leave rules!
+- If `top_k = 2`: You send **both entire files**, stuffing thousands of extra irrelevant words into the prompt, exceeding context limits, and risking hallucinations.
+
+**With Chunking:** We break both files into small chunks (`C0`, `C1`, `C2`, ...). Now `leave_policy.txt #C0` (`0.80`) and `medical_policy.txt #C1` (`0.79`) both win at the top, giving the LLM only the exact few lines it needs!
+
+> [!TIP]
+> **💡 Bonus Tips — Multi-Intent Queries & Chunking:**
+> - **Quick Summary:** Chunking lets one user query pull the exact matching sections from multiple different files without overflowing the LLM prompt.
+> - **Intuition (Hinglish):** *Agar user ne ek hi sawaal mein leave aur medical bill dono puch liya, toh poori-poori dono files bhejne par prompt bhar jayega! Chunking se har file ke sirf kaam ke 2–3 lines alag-alag files se pick ho jate hain — crisp, fast aur exact!*
+> - **Real-World Example:** Asking a corporate bot *"What is my flight booking deadline and hotel reimbursement limit?"* pulls the `Flight Booking` chunk and `Hotel Accommodation` chunk cleanly instead of dumping entire travel manuals.
+
+---
+
+#### B. Chunk Definition, Sizing & Production Splitters
+
+> **Chunk Definition:** *A small piece of a document—focused enough to match a query, and complete enough to be understood on its own.*
+
+- **Is there a fixed standard size?** No—it depends on your data and retrieval goal.
+- **Common rule of thumb:** **512 to 1024 tokens** (~**200 to 800 words**).
+- **Production Splitters:** Real-world pipelines often use:
+  1. **Recursive Splitting:** Try splitting by headings $\rightarrow$ paragraphs $\rightarrow$ sentences until each piece fits the size limit.
+  2. **Overlapping Chunks:** Add a small overlapping tail between `C0` and `C1` so sentences or context aren't cut cleanly in half at boundaries.
+
+---
+
+#### C. Our Strategy: Section Splitting Using `\n\n`
+Inspecting our `.txt` files reveals how lines are stored internally:
+- Single `\n` separates a heading from its immediate paragraph line.
+- Double `\n\n` (an empty line) separates one **complete policy section** from the next!
+
+So we follow a clean strategy: **One Section = One Chunk**, splitting on `document["text"].split("\n\n")`:
+
+##### Before (Whole-File Dictionary):
+```python
+{"source": "leave_policy.txt", "text": "Leave Policy - Casual Leave\n...\n\nLeave Policy - Earned Leave\n..."}
+```
+
+##### After (Granular Chunk Dictionary):
+```python
+{
+    "source": "leave_policy.txt",
+    "chunk_id": 3,
+    "text": "Leave Policy - Maternity and Paternity Leave\nMaternity leave is 26 weeks of paid leave...",
+    "vector": [0.0123, -0.0456, 0.0789, "... 768 floats total"]
+}
+```
+
+> [!TIP]
+> **💡 Bonus Tips — `.extend()` vs `.append()` in `create_chunks()`:**
+> - **Quick Summary:** Because `chunk_document(doc)` returns a *list* of chunks for one file, use `chunks.extend(...)` (not `append`) so all file chunks merge into one flat master list.
+> - **Intuition (Hinglish):** *`append()` poori list ko ek dabbe ki tarah andar daal dega (nested list ban jayegi!), jabki `extend()` har chunk ko nikaal ke seedha ek flat line mein lagata jata hai!*
+> - **Real-World Example:** Merging daily shopping lists from 7 family members into one single flat grocery checklist instead of 7 separate folders.
+
+---
+
+#### D. Saving & Loading the Vector Store (`vector_store.json`)
+Previously, every restart repeated: **Load KB $\rightarrow$ Chunk $\rightarrow$ Embed all chunks** again and again. Since our KB files haven't changed, that wastes time and compute.
+
+We add `VECTOR_STORE_FILE="code/RAG/knowledge_base/vector_store.json"` in `.env`, plus two helpers:
+1. **`save_vector_store(chunks)`:** Writes the chunk list to JSON with `json.dump(chunks, f, indent=4)` (`indent=4` formats the JSON cleanly across lines so humans can inspect it).
+2. **`load_vector_store()`:** Reads the saved list back instantaneously via `json.load(f)`.
+
+On boot:
+- If `os.path.exists(VECTOR_STORE_FILE)` $\rightarrow$ load instantly from disk!
+- Otherwise $\rightarrow$ chunk, embed, save to `vector_store.json`, and continue.
+
+---
+
+#### E. Remaining Limitations & Practical Fixes
+Even with chunking and disk persistence, 3 important limitations remain:
+
+1. **Stale Cache (`vector_store.json` becomes outdated):**
+   - If someone edits a policy file in `knowledge_base/`, the saved `vector_store.json` still holds old vectors until rebuilt or refreshed.
+2. **Embedding Model Mismatch (`768-D` vs `1024-D`):**
+   - If `vector_store.json` was built with `nomic-embed-text` (**768 dimensions**) and later `.env` switches to `mxbai-embed-large` (**1024 dimensions**), query vectors and stored chunk vectors cannot be compared and will crash on dimension mismatch!
+   - *Fix:* Store metadata like `{"embed_model_used": EMBED_MODEL}` inside the saved JSON and compare it against the active `EMBED_MODEL` before loading—raising a warning/rebuild if they differ.
+3. **1-by-1 API Calls vs. Batch Embeddings:**
+   - Currently `add_embeddings()` sends 1 HTTP API call per chunk (`~29–40` round-trips). Passing a **list of strings** in batches (e.g., 5, 10, or 15 at a time—OpenAI supports up to `2048` strings per request!) cuts 40 calls down to just **4 calls**, cutting HTTP overhead and speeding up ingestion drastically.
+
+> [!TIP]
+> **💡 Bonus Tips — Model Mismatch & Batching:**
+> - **Quick Summary:** Always track which embedding model created your vector store, and pass chunks in batches (`input=[c1, c2, ..., c10]`) instead of individual HTTP calls.
+> - **Intuition (Hinglish):** *1) Agar books ka index `Model A` se banaya aur search `Model B` se kiya toh coordinates hi alag duniya ke honge — crash pakka! 2) 40 baar ek-ek parcel courier bhejne se accha hai 10-10 ke 4 truck bhej do (`batch embedding`) — HTTP trips bachti hain aur speed badhti hai!*
+> - **Real-World Example:** Saving `"embed_model_used": "nomic-embed-text"` in a header object inside `vector_store.json` prevents subtle production crashes when upgrading models months later.
+
+---
+
+### 4. 💻 Code Walkthrough & Line-by-Line Anatomy
+
+Implementation: [`code/RAG/chunk_search.py`](../code/RAG/chunk_search.py)
+
+```python
+def chunk_document(document: dict) -> list:
+    """Splits one document into section chunks separated by double newlines (\\n\\n)."""
+    chunks = []
+    chunk_id = 0
+
+    for part in document["text"].split("\n\n"):
+        clean_part = part.strip()
+        if clean_part:
+            chunks.append({
+                "source": document["source"],
+                "chunk_id": chunk_id,
+                "text": clean_part,
+            })
+            chunk_id += 1
+
+    return chunks
+
+
+def save_vector_store(chunks: list, file_path: str = VECTOR_STORE_FILE) -> None:
+    """Saves chunks (source, chunk_id, text, vector) to disk as formatted JSON."""
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    with open(file_path, "w", encoding="utf-8") as f:
+        json.dump(chunks, f, indent=4)
+
+
+def load_vector_store(file_path: str = VECTOR_STORE_FILE) -> list:
+    """Loads previously saved chunks and vectors directly from disk."""
+    with open(file_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+```
+
+#### 🔍 Key Code Highlights:
+- **`part.strip()` + `if clean_part:`:** Cleans leading/trailing spaces and skips empty blocks so no blank strings ever get sent to the embedding API.
+- **`chunk_id += 1`:** Tracks the exact section index (`0, 1, 2...`) inside the source file for future source citations.
+- **`json.dump(chunks, f, indent=4)` vs `json.load(f)`:** `dump` serializes Python dictionaries onto disk nicely formatted; `load` reads the JSON back directly into Python lists on warm startups.
+
+---
+
+### 5. 🧩 Before vs. After Code Evolution Matrix
+
+| Feature / Pattern | Module 14 (`doc_search.py`) | Module 15 (`chunk_search.py`) | Improvement |
+| :--- | :--- | :--- | :--- |
+| **Granularity** | 1 full file = 1 blurry vector (`903 chars`) | 1 section (`\n\n`) = 1 crisp chunk (`~178 chars`) | Focused context, zero prompt flooding |
+| **Metadata** | `{source, text, vector}` | `{source, chunk_id, text, vector}` | Enables pinpoint section citations |
+| **Multi-Intent Queries** | Whole files compete; `top_k=1` misses 2nd file | Top chunks from multiple files fit together easily | Answers compound questions cleanly |
+| **Startup Persistence** | Re-embeds all documents on every boot | Saves/loads `vector_store.json` from disk | Instant warm startup |
+
+---
+
+### 6. 🏆 The 3 Golden Takeaways
+
+1. **Chunk = Focused + Self-Contained:** Break files at natural boundaries (like headings or `\n\n`) so every chunk matches specific questions and makes full sense alone.
+2. **Persist Vectors to Disk Early:** Re-computing embeddings on every launch kills scalability; save chunks + vectors once and reuse them via `os.path.exists()`.
+3. **Track Model Metadata & Batch Calls:** Guard saved vector stores against `EMBED_MODEL` changes and batch multiple strings per embedding request to cut HTTP latency.
+
+---
+
+### 7. ⚠️ Common Traps & Real-World Gotchas
+
+1. **The Nested List Bug (`append` vs `extend`):**
+   - *Problem:* Using `chunks.append(chunk_document(doc))` creates a list of lists, crashing `add_embeddings()`.
+   - *Fix:* Always use `chunks.extend(chunk_document(doc))`.
+2. **Forgetting `vector_store.json` Is Cached After Editing `.txt` Files:**
+   - *Problem:* Editing `leave_policy.txt` shows zero effect during search because the script loads the old `vector_store.json`.
+   - *Fix:* Delete `vector_store.json` after KB updates (until hash-based auto-invalidation or a Vector DB `upsert()` is added).
+3. **Switching Embedding Models Without Re-Embedding:**
+   - *Problem:* Querying a `768-D` store with a `1024-D` model raises a NumPy shape mismatch error.
+   - *Fix:* Save `"embed_model_used"` in the vector store and rebuild whenever the model changes.
+
+---
+
+### 8. 🎓 Technical Interview Questions (Click to Reveal)
+
+**Q1: Why is chunking better than increasing `top_k` on whole documents for multi-intent queries?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Increasing `top_k` on unchunked documents forces multiple huge files into the LLM prompt, bringing in thousands of irrelevant lines that can exceed the context window, slow inference, and confuse the model. Chunking splits documents into focused ~150–800 word units so relevant pieces from multiple documents fit cleanly in a compact prompt.
+
+</details>
+
+**Q2: What is Recursive Chunking and Chunk Overlap, and when should you use them?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> **Recursive splitting** tries natural boundaries in priority order—headings $\rightarrow$ paragraphs $\rightarrow$ sentences—until each chunk fits within a target token limit. **Chunk overlap** duplicates a small slice of text between consecutive chunks so facts or sentences spanning a boundary aren't cut in half and lost.
+
+</details>
+
+**Q3: What happens if you change your embedding model after saving `vector_store.json`?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Different embedding models produce incompatible latent spaces and often different vector dimensions (e.g., 768 vs. 1024). Comparing a query vector from Model B against stored vectors from Model A either crashes with a dimension mismatch or yields meaningless scores—you must re-embed the entire knowledge base with Model B.
+
+</details>
+
+**Q4: How can you dramatically speed up embedding generation for thousands of chunks?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Instead of sending 1 HTTP request per chunk, send chunks in **batches** (`input=[chunk1, chunk2, ..., chunkN]`). For example, 40 chunks embedded in batches of 10 requires only 4 API calls instead of 40, sharply reducing network round-trip latency.
+
+</details>
+
+---
+
+### 9. 🧪 Live Verification & Test Matrix
+
+Tested locally on **Intel Core i3** running Ollama `nomic-embed-text:latest` with [`code/RAG/chunk_search.py`](../code/RAG/chunk_search.py):
+
+| Test Scenario | Observed Execution Log | Top-3 Chunk Matches (`"What are the benefits of maternity leaves?"`) | Status |
+| :--- | :--- | :--- | :---: |
+| **Run 1 (Cold Start — No JSON)** | `Created and embedded 29 chunks and saved to vector store file: code/RAG/knowledge_base/vector_store.json` | **`0.70`** — `leave_policy.txt #3` (`178 chars`)<br>**`0.64`** — `medical_policy.txt #3` (`254 chars`)<br>**`0.58`** — `leave_policy.txt #1` (`185 chars`) | ✅ **PASS** |
+| **Run 2 (Warm Start — Cached JSON)** | `Loaded 29 chunks from vector store file: code/RAG/knowledge_base/vector_store.json` | Instant startup without calling `get_embedding()` on KB chunks; identical top-3 scores | ✅ **PASS** |
+
+---
