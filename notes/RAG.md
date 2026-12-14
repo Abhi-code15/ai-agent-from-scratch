@@ -21,33 +21,6 @@
 
 ---
 
-## 🗺️ Curriculum Progression Roadmap
-
-```text
-┌──────────────────────────────────────────────────────────┐
-│  STAGE 1: FOUNDATION (Modules 1–12)                      │  ✅ COMPLETED
-│  - Local LLM Setup & OpenAI-Compatible REST Protocol     │  Notes: notes/foundation.md
-│  - Conversational Memory & Context Accumulation          │  Code:  code/Foundation/
-│  - System Prompt Personas (The RCTEF Framework)          │
-│  - Function Calling & JSON Schema Mapping                │
-│  - Chained Agent Loops (Bounded Multi-Step Reasoning)    │
-│  - Modular Refactoring & ANSI Colored Debug Logging      │
-│  - Real-Time Token Streaming & Safe Interrupts (SIGINT)  │
-└──────────────────────────────────────────────────────────┘
-                            │
-                            ▼
-┌──────────────────────────────────────────────────────────┐
-│  STAGE 2: RAG & KNOWLEDGE AGENTS (Module 13 Onwards)     │  🚀 ACTIVE TRACK
-│  - Why RAG? (Private Knowledge vs. Re-training)          │  ✅ Module 13 (Current)
-│  - Semantic Search, Embeddings & Pooling (nomic-embed)   │  ✅ Module 13 (Current)
-│  - Cosine Similarity & Vector Math (NumPy)               │  ✅ Module 13 (Current)
-│  - Building a Knowledge Base & Chunking Strategies       │  ⏳ Module 14+
-│  - Local Vector Stores & Vector Databases                │  ⏳ Module 15+
-│  - Agentic RAG Integration & Source Citations            │  ⏳ Module 16+
-└──────────────────────────────────────────────────────────┘
-```
-
----
 
 ## 🚀 [Phase 9] - Start Building RAG: Embeddings, Pooling & Cosine Similarity
 
@@ -82,30 +55,6 @@
 
 ---
 
-### 2. 🧠 The Feynman Intuition (Explain Like I'm 12)
-
-> [!NOTE]
-> **Analogy 1: The Closed-Book Exam vs. The Open-Book Exam 📖**
-> 
-> Imagine a super-smart student sitting in a closed room taking an exam:
-> - **Standalone LLM (Closed-Book Exam):** The student can only remember what they studied months ago (training data) plus a calculator on their desk (tools). Now you ask: *"How many sick leaves does my company allow?"* Since they have never seen your private company handbook, they either say *"I don't know"* or guess confidently (**hallucinate**)!
-> - **Retraining (Brain Surgery):** To teach the student your company rules, you put them back in school for weeks at huge cost. And next week when HR updates one policy, you have to do it all over again!
-> - **RAG — Retrieval-Augmented Generation (Open-Book Exam):** Instead of retraining, you hand the student your company binder. When a question comes in, a helper flips to the exact page about sick leave, highlights it, and hands it to the student along with the question. Now the student writes a fast, 100% accurate answer!
-
----
-
-> [!NOTE]
-> **Analogy 2: Meaning GPS Coordinates & Arrow Angles 🧭**
-> 
-> Computers cannot read feelings or synonyms like `"sick leave"` vs `"day off"`. Instead, an **Embedding Model** turns every word or sentence into a **GPS coordinate list** (a vector of numbers) in a meaning map:
-> - `"car"` and `"automobile"` land in almost the exact same neighborhood on the map.
-> - `"banana"` lands far away in the fruit neighborhood.
-> 
-> To measure whether two sentences have the same meaning, we draw arrows from `(0, 0)` to each coordinate and check the **angle between the arrows**:
-> - Pointing in the **same direction** (small angle $\approx 0^\circ$) $\rightarrow$ **Same meaning!**
-> - Pointing **perpendicular** ($90^\circ$) $\rightarrow$ **Completely unrelated!**
-
----
 
 ### 3. 🗺️ Visual Architecture & Execution Flow
 
