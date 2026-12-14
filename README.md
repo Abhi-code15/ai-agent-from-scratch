@@ -26,12 +26,16 @@ ai-agent-scratch/
 │   │   ├── stream_tools_test.py     # Streamed tool-call chunk reconstruction test
 │   │   └── utilities/
 │   │       └── utilities.py         # ANSI-colored debug logger
-│   └── RAG/                         # Module 13+: RAG Fundamentals, Chunking & Persistence
+│   └── RAG/                         # Module 13+: RAG Pipeline & Agentic RAG Assistant
 │       ├── knowledge_base/          # Company policy documents (7 .txt files + vector_store.json)
-│       ├── test_embedding.py        # Single & batch embedding vectors via Ollama (768-D)
-│       ├── semantic_search_test.py  # Cosine similarity & semantic matching with NumPy
+│       ├── test_embedding.py        # Module 13: Single & batch embedding vectors via Ollama (768-D)
+│       ├── semantic_search_test.py  # Module 13: Cosine similarity & semantic matching with NumPy
 │       ├── doc_search.py            # Module 14: Naive document-level KB search & limitation demo
-│       └── chunk_search.py          # Module 15: Section chunking (\n\n) & vector_store.json persistence
+│       ├── chunk_search.py          # Module 15: Section chunking (\n\n) & vector_store.json persistence
+│       ├── rag.py                   # Module 16: Dedicated RAG engine (load_chunks & search)
+│       ├── tools.py                 # Module 16: Agent tools including search_knowledge_base()
+│       ├── simple_ai_assistant.py   # Module 16: Agentic RAG CLI assistant (unchanged loop + updated prompt)
+│       └── test_agent_rag.py        # Module 16: Automated Agentic RAG + weather routing verification
 ├── notes/
 │   ├── README.md                    # Master notes directory index
 │   ├── foundation.md                # Modules 1–12 complete engineering notes
@@ -87,4 +91,8 @@ ai-agent-scratch/
 
    # Module 15 Chunked RAG + Vector Persistence:
    python code/RAG/chunk_search.py
+
+   # Module 16 Full Agentic RAG Assistant:
+   python code/RAG/simple_ai_assistant.py
+   python code/RAG/test_agent_rag.py
    ```

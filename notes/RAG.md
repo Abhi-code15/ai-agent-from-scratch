@@ -964,3 +964,252 @@ Tested locally on **Intel Core i3** running Ollama `nomic-embed-text:latest` wit
 | **Run 2 (Warm Start — Cached JSON)** | `Loaded 29 chunks from vector store file: code/RAG/knowledge_base/vector_store.json` | Instant startup without calling `get_embedding()` on KB chunks; identical top-3 scores | ✅ **PASS** |
 
 ---
+---
+
+## 🚀 [Phase 12] - Add RAG to Your AI Agent (Agentic RAG via Tool Calling)
+
+<div align="center">
+
+[![Module](https://img.shields.io/badge/Module-16-E53935?style=for-the-badge)](#)
+[![Status](https://img.shields.io/badge/Status-COMPLETED-00C853?style=for-the-badge)](#)
+[![Topic](https://img.shields.io/badge/Topic-Agentic_RAG_%26_Tool_Calling-1E88E5?style=for-the-badge)](#)
+[![Architecture](https://img.shields.io/badge/Pattern-Single_Responsibility_(SRP)-7C4DFF?style=for-the-badge)](#)
+[![Models](https://img.shields.io/badge/Models-Qwen_2.5_1.5B_+_Nomic_768D-FF6F00?style=for-the-badge)](#)
+
+</div>
+
+> **Milestone Focus:** Module 16 — *Integrating RAG into the AI Agent via `search_knowledge_base()` Tool Calling (Agentic RAG)*  
+> **Status:** `COMPLETED`  
+> **Prerequisites:** [Module 15: Section Chunking & Persistent Vector Store](#phase-11---fix-naive-rag-section-chunking--persistent-vector-store)  
+> **Code Location:** [`code/RAG/rag.py`](../code/RAG/rag.py), [`code/RAG/tools.py`](../code/RAG/tools.py), [`code/RAG/simple_ai_assistant.py`](../code/RAG/simple_ai_assistant.py), [`code/RAG/test_agent_rag.py`](../code/RAG/test_agent_rag.py)  
+> **Hardware Profile:** Intel Core i3 (CPU Inference, Local Ollama, 0 API Cost)  
+
+---
+
+### 1. 🎯 Learning Objectives & Context
+
+- **What Is Agentic RAG?** Understand the industry-standard way to connect RAG to an AI Agent: instead of blindly searching documents on every query, expose RAG as a callable tool (`search_knowledge_base`) and let the LLM autonomously decide when to use it!
+- **Refactor `chunk_search.py` into `rag.py`:** Move chunk loading/caching into `load_chunks()` (preloaded once on import as `CHUNKS`) and simplify `search(query, top_k=2)` so tools only pass a query string.
+- **Add `search_knowledge_base()` to `tools.py`:** Add the tool schema to `TOOLS`, map it in `FUNCTION_NAME_TO_FUNCTION_MAP`, log debug scores (`DEBUG=True`), and format top chunks into one clean string with `[source #chunk_id]` headers joined via `"\n\n".join(blocks)`.
+- **Zero Changes to the Agent Loop (`simple_ai_assistant.py`):** Update only `SYSTEM_PROMPT` so the model knows about Zorvex Technologies and cites sources—the streaming & tool loop stays 100% untouched (**Single Responsibility Principle**).
+- **Recognize the 5 Scaling Limitations:** Understand why small chat/embed models, stale JSON files, model changes, and $O(N)$ linear brute-force scanning lead directly to **Vector Databases** next.
+
+---
+
+### 2. 🗺️ Visual Architecture & Modular Design
+
+#### A. How the AI Agent Calls RAG via Tool Calling
+![Module 16 Agentic RAG Architecture](images/agentic_rag_architecture.jpg)
+
+#### B. Clean SRP Separation & 5 Real-World Limits
+![Clean SRP Architecture & 5 Limits](images/srp_rag_architecture.jpg)
+
+#### C. Live Multi-Step Agentic Loop
+```mermaid
+sequenceDiagram
+    participant U as 👤 User
+    participant A as 🤖 AI Agent (simple_ai_assistant.py)
+    participant L as 🧠 Chat LLM (qwen2.5:1.5b)
+    participant T as 🔧 Tools (tools.py)
+    participant R as 📚 RAG Engine (rag.py)
+
+    U->>A: "What are the benefits of maternity leaves?"
+    A->>L: Send messages + TOOLS schema
+    L-->>A: tool_call: search_knowledge_base(query="maternity benefits policy")
+    A->>T: run_tool(tool_call)
+    T->>R: search(query, top_k=2)
+    R-->>T: Top-2 Chunks (medical_policy.txt #3, leave_policy.txt #3)
+    T-->>A: Formatted string joined by "\n\n"
+    A->>L: Append role="tool" context & re-call LLM
+    L-->>A: Streamed grounded response with policy facts!
+    A-->>U: Prints answer cleanly
+```
+
+---
+
+### 3. 🔍 Step-by-Step Concept Breakdown (In Lecture Order)
+
+#### A. How Does the AI Agent Know When to Trigger RAG? (Agentic RAG)
+Suppose a user asks *"Tell me a Python joke"* vs *"What is the weather in Pune?"* vs *"What is Zorvex's maternity leave policy?"*.
+
+How does our code know **when** to hit the RAG pipeline?
+We do **not** run semantic search manually on every single message! Instead:
+1. We wrap RAG inside a tool named **`search_knowledge_base`**.
+2. We send that tool's description to the LLM alongside `get_current_time`, `get_city_weather`, and `get_user_city`.
+3. When the user asks a company question, the **LLM decides on its own** to request `search_knowledge_base(query=...)`.
+4. Our AI agent executes the tool, pulls the top matching chunks from `rag.py`, and sends them back to the LLM to craft a grounded answer.
+
+Because the LLM and Agent autonomously decide when to trigger retrieval without user intervention, this industry-standard pattern is called **Agentic RAG**.
+
+> [!TIP]
+> **💡 Bonus Tips — Agentic RAG:**
+> - **Quick Summary:** Agentic RAG makes RAG a smart tool in the LLM's toolbox so retrieval runs *only* when private company knowledge is needed.
+> - **Intuition (Hinglish):** *Har sawaal par poori library kholne ke bajaye LLM ko ek "Company Library Search" tool pakda do. Jab company ka sawaal aaye toh woh khud tool call karega; agar weather ya Python pooche toh weather tool ya apne dimaag se answer dega — isiko Agentic RAG bolte hain!*
+> - **Real-World Example:** An employee Slack bot routes *"When is our next holiday?"* to `search_knowledge_base()`, *"Weather in Mumbai?"* to `get_city_weather()`, and *"Explain Python lists"* directly to its built-in knowledge.
+
+---
+
+#### B. Building [`code/RAG/rag.py`](../code/RAG/rag.py) from `chunk_search.py`
+Almost every function (`get_embedding`, `cosine_similarity`, `load_documents`, `chunk_document`, `create_chunks`, `add_embeddings`, `save_vector_store`, `load_vector_store`) comes directly from `chunk_search.py`. We only make two clean upgrades:
+1. **`load_chunks()`:** Wraps the `if os.path.exists(VECTOR_STORE_FILE)` check into one reusable function and stores the loaded list in `CHUNKS = load_chunks()` once on import.
+2. **`search(query, top_k=2)`:** Removes `chunks` from the parameter list so callers like `tools.py` simply call `search(query, top_k=2)` without managing chunk storage details!
+
+---
+
+#### C. Adding `search_knowledge_base()` to [`code/RAG/tools.py`](../code/RAG/tools.py)
+Inside `tools.py`, we import `from rag import search` and implement `search_knowledge_base(query)`:
+1. Calls `results = search(query, top_k=2)` and logs the score, filename, and `#chunk_id` when `DEBUG=True`.
+2. Builds a readable block for each chunk with a clear `[source #chunk_id]` header:
+   ```python
+   blocks = []
+   for r in results:
+       header = f"[{r['source']} #{r['chunk_id']}]"
+       block = f"{header}\n{r['text']}"
+       blocks.append(block)
+   return "\n\n".join(blocks)
+   ```
+3. Adds `search_knowledge_base` to both `TOOLS` (JSON Schema telling the LLM what Zorvex documents exist inside the KB) and `FUNCTION_NAME_TO_FUNCTION_MAP`.
+
+> [!TIP]
+> **💡 Bonus Tips — Formatting Chunks with `"\n\n".join(blocks)`:**
+> - **Quick Summary:** Labeling each chunk with `[leave_policy.txt #3]` and joining all chunks into one clean string via `"\n\n".join(blocks)` lets the LLM easily read multiple chunks and cite exact sources.
+> - **Intuition (Hinglish):** *LLM ko raw Python dictionary bhejne ke bajaye har chunk ke upar `[file_name #chunk_id]` ka naam chipka ke `"\n\n".join()` se ek saaf text bana kar bhejo — model ek second mein samajh jayega kaunsi line kis file se aayi hai!*
+> - **Real-World Example:** Like handing a manager two sticky notes clearly titled `[HR Policy #3]` and `[Medical Policy #3]` separated by a blank line so they can quote the exact policy number in an email.
+
+---
+
+#### D. Updating `SYSTEM_PROMPT` & Clean SRP Architecture
+Look at [`code/RAG/simple_ai_assistant.py`](../code/RAG/simple_ai_assistant.py): **we did not change a single line of the agent loop or streaming logic!**
+We only updated `SYSTEM_PROMPT` to define the assistant's company role (*Zorvex Technologies*), tell it when to call `search_knowledge_base`, and instruct it to cite sources like `(leave_policy.txt #3)`.
+
+That is the power of the **Single Responsibility Principle (SRP)**:
+- `rag.py` $\rightarrow$ Only handles chunking, embeddings, storage, and vector search.
+- `tools.py` $\rightarrow$ Only handles tool schemas, formatting, and execution.
+- `simple_ai_assistant.py` $\rightarrow$ Only handles conversation history, streaming, and the agent loop.
+
+---
+
+#### E. The 5 Real-World Limitations & Next Steps
+1. **Small Chat Model (`1.5B` / `4B`) May Skip Tool Calls:** Compact models occasionally answer from memory or get confused by overly complex negative rules.
+2. **Small Embedding Model May Pick Wrong Chunks:** Compact embedders can give slightly noisy cosine scores on short queries (more powerful cloud/local embedders + hybrid search fix this).
+3. **Stale `vector_store.json`:** If someone updates a `.txt` policy file, `vector_store.json` stays outdated until deleted and rebuilt.
+4. **Changing `EMBED_MODEL` Invalidates Vectors:** Stored chunks must be re-embedded whenever the embedding model changes.
+5. **Linear Brute-Force Scan ($O(N)$) Is Slow at Scale:** Comparing a query against 29 chunks takes milliseconds, but against **millions of chunks**, linear scanning freezes the app! This motivates upgrading from raw JSON files to a **Vector Database (Vector DB)** next.
+
+---
+
+### 4. 💻 Code Walkthrough & Line-by-Line Anatomy
+
+#### A. RAG Interface — [`code/RAG/rag.py`](../code/RAG/rag.py)
+```python
+CHUNKS = load_chunks()
+
+def search(query: str, top_k: int = 2) -> list:
+    """Searches preloaded chunks and returns top-k matches sorted by cosine similarity."""
+    query_vector = get_embedding(query)
+    results = []
+    for chunk in CHUNKS:
+        score = cosine_similarity(query_vector, chunk["vector"])
+        results.append({
+            "score": score,
+            "source": chunk["source"],
+            "chunk_id": chunk["chunk_id"],
+            "text": chunk["text"],
+            "size": len(chunk["text"]),
+        })
+    results.sort(key=lambda record: record["score"], reverse=True)
+    return results[:top_k]
+```
+
+#### B. Tool Wrapper — [`code/RAG/tools.py`](../code/RAG/tools.py)
+```python
+def search_knowledge_base(query: str) -> str:
+    """Searches the Zorvex Technologies knowledge base and returns formatted context blocks."""
+    log(f"Knowledge Base Search: '{query}'")
+    results = search(query, top_k=2)
+
+    for r in results:
+        log(f"  {r['score']:.2f} - {r['source']} #{r['chunk_id']}")
+
+    blocks = []
+    for r in results:
+        header = f"[{r['source']} #{r['chunk_id']}]"
+        block = f"{header}\n{r['text']}"
+        blocks.append(block)
+
+    return "\n\n".join(blocks)
+```
+
+---
+
+### 5. 🧩 Before vs. After Code Evolution Matrix
+
+| Feature / Dimension | Module 15 (`chunk_search.py`) | Module 16 (`rag.py` + `tools.py` + Agent) | Architectural Improvement |
+| :--- | :--- | :--- | :--- |
+| **How Search Runs** | Manual hardcoded `test()` call | Autonomous LLM tool call (`search_knowledge_base`) | Agent decides dynamically when RAG is needed |
+| **Modularity** | All logic inside one script | Split cleanly (`rag.py` $\leftarrow$ `tools.py` $\leftarrow$ `simple_ai_assistant.py`) | Single Responsibility Principle (zero loop edits!) |
+| **Context Format** | Printed Python fields to console | Annotated `[source #chunk_id]` blocks joined via `"\n\n"` | Clean LLM readability + source citations |
+| **Multi-Tool Coexistence** | Search only | Seamless routing across Weather, Time, City & Company KB | True all-in-one AI assistant |
+
+---
+
+### 6. 🏆 The 3 Golden Takeaways
+
+1. **Expose RAG as a Tool (Agentic RAG):** Let the LLM choose when to call `search_knowledge_base` instead of hardcoding KB lookups on every message.
+2. **Design for Zero-Loop Changes (SRP):** Keep retrieval inside `rag.py` and tool formatting inside `tools.py` so your core agent loop never breaks when adding new capabilities.
+3. **Format Context with Provenance Headers:** Prefixing every chunk with `[filename #chunk_id]` helps the LLM combine facts across files and cite trustworthy sources.
+
+---
+
+### 7. ⚠️ Common Traps & Real-World Gotchas
+
+1. **Small Model Premature Refusal Trap (Observed Live on `qwen2.5:1.5b`!):**
+   - *Problem:* Adding strict negative prompt phrasing like *"Answer ONLY from returned text"* caused our 1.5B model to refuse on turn 1 **without calling `search_knowledge_base`**!
+   - *Fix:* Keep `SYSTEM_PROMPT` positive and direct (*"Use search_knowledge_base whenever the user asks about company policies..."*), which triggered the tool cleanly across both streaming and non-streaming modes.
+2. **Missing `from rag import search` Import in `tools.py`:**
+   - *Problem:* Defining `search_knowledge_base` without importing `search` raises `NameError` at runtime inside `run_tool()`.
+   - *Fix:* Explicitly import `from rag import search` at the top of `tools.py`.
+3. **Rebuilding `vector_store.json` on Every Query (Performance Mistake):**
+   - *Problem:* Calling `load_chunks()` inside `search()` re-parses disk JSON on every query.
+   - *Fix:* Load `CHUNKS = load_chunks()` once at module import time.
+
+---
+
+### 8. 🎓 Technical Interview Questions (Click to Reveal)
+
+**Q1: If you already have a working RAG search function, how do you integrate it cleanly into an AI Agent?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Expose the RAG search function as a **callable tool** (e.g., `search_knowledge_base`) inside `TOOLS` with a clear JSON Schema description explaining when to use it. The LLM automatically emits a `tool_call` whenever a user asks private domain questions, and the agent loop returns the retrieved chunks back to the model as a `tool` message—a pattern called **Agentic RAG**.
+
+</details>
+
+**Q2: What is the difference between Traditional (Naive) RAG and Agentic RAG?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Traditional RAG runs vector search blindly on *every* user message before sending the prompt to the LLM—even for casual chat like *"Hi"* or *"Explain Python"*. **Agentic RAG** makes retrieval a tool that the LLM chooses dynamically only when external knowledge is genuinely needed, alongside other APIs/tools.
+
+</details>
+
+**Q3: Why do we need a Vector Database when we already have `vector_store.json` working?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Storing vectors in a JSON file requires scanning and calculating cosine similarity against **every single chunk** in RAM ($O(N)$ linear time), and rebuilding the whole file whenever documents change. A dedicated **Vector Database** (Chroma, Milvus, Qdrant, Pinecone) uses Approximate Nearest Neighbor indexes (like HNSW) for sub-millisecond search at millions-of-chunks scale plus incremental updates (`upsert`).
+
+</details>
+
+---
+
+### 9. 🧪 Live Verification & Test Matrix
+
+Tested locally on **Intel Core i3** running `qwen2.5:1.5b` + `nomic-embed-text:latest` via [`code/RAG/test_agent_rag.py`](../code/RAG/test_agent_rag.py):
+
+| Test Scenario | Autonomous Tool Dispatch & Debug Logs | Final Grounded Assistant Output | Status |
+| :--- | :--- | :--- | :---: |
+| **Company Policy Query:**<br>`"What are the benefits of maternity leaves in Zorvex Technologies?"` | `🔧 search_knowledge_base({'query': 'maternity benefits policy'})`<br>`0.76 - medical_policy.txt #3`<br>`0.71 - leave_policy.txt #3` | Synthesized **both** `50,000 / 75,000` rupees medical coverage AND `26 weeks paid maternity leave` + `10 working days paternity leave` accurately! | ✅ **PASS** |
+| **Weather Query (Existing Tool):**<br>`"What is the weather in Pune?"` | `🔧 get_city_weather({'city': 'Pune'})`<br>`↳ Pune: ✨ +21°C` | *"The current weather in Pune is 21°C with sunny conditions."* | ✅ **PASS** |
+
+---
