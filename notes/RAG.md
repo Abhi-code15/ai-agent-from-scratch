@@ -1213,3 +1213,239 @@ Tested locally on **Intel Core i3** running `qwen2.5:1.5b` + `nomic-embed-text:l
 | **Weather Query (Existing Tool):**<br>`"What is the weather in Pune?"` | `🔧 get_city_weather({'city': 'Pune'})`<br>`↳ Pune: ✨ +21°C` | *"The current weather in Pune is 21°C with sunny conditions."* | ✅ **PASS** |
 
 ---
+---
+
+## 🚀 [Phase 13] - Vector Databases in AI Agents (ChromaDB & HNSW Indexing)
+
+<div align="center">
+
+[![Module](https://img.shields.io/badge/Module-17-E53935?style=for-the-badge)](#)
+[![Status](https://img.shields.io/badge/Status-COMPLETED-00C853?style=for-the-badge)](#)
+[![Topic](https://img.shields.io/badge/Topic-Vector_Databases_%26_ChromaDB-1E88E5?style=for-the-badge)](#)
+[![Index](https://img.shields.io/badge/Index-HNSW_(Cosine)-7C4DFF?style=for-the-badge)](#)
+[![Storage](https://img.shields.io/badge/Persistence-SQLite_+_.bin_Index-FF6F00?style=for-the-badge)](#)
+
+</div>
+
+> **Milestone Focus:** Module 17 — *Replacing Brute-Force JSON Search with Production Vector Databases (FAISS, Chroma, Pinecone, Qdrant, Milvus) & ChromaDB Live Demo*  
+> **Status:** `COMPLETED`  
+> **Prerequisites:** [Module 16: Add RAG to Your AI Agent](#phase-12---add-rag-to-your-ai-agent-agentic-rag-via-tool-calling)  
+> **Code Location:** [`code/RAG/chroma_simple.py`](../code/RAG/chroma_simple.py)  
+> **Hardware Profile:** Intel Core i3 (CPU Inference, Local Ollama `nomic-embed-text:latest` + ChromaDB `1.5.9`, 0 API Cost)
+
+---
+
+### 1. 🎯 Learning Objectives & Context
+
+- **Spot the Limits of `vector_store.json`:** Understand why our DIY JSON store works fine for 29 tiny chunks, yet breaks down in real applications due to slow $O(N)$ linear scans, manual sorting code, and full-file rebuilds on a single edit.
+- **Survey the Vector DB Landscape:** Compare the 5 most popular industry Vector Databases—**FAISS**, **Chroma**, **Pinecone**, **Qdrant**, and **Milvus**—and learn when to pick each one.
+- **Master ChromaDB in 3 Progressive Stages:**
+  1. **In-Memory Default:** `chromadb.Client()`, `create_collection()`, `add()`, and `query()` using Chroma's built-in embedding model.
+  2. **Custom Embeddings + Cosine HNSW:** Feed our own 768-D Ollama (`nomic-embed-text`) vectors and switch Chroma from default `l2` distance to `cosine`.
+  3. **Disk Persistence + Incremental `upsert()`:** Switch to `PersistentClient(path=...)` and `get_or_create_collection()`, saving SQLite metadata + HNSW `.bin` files to disk and updating single chunks cleanly without rebuilding everything.
+
+---
+
+### 2. 🗺️ Visual Architecture & Storage Flow
+
+#### A. DIY JSON Store vs. Professional Vector Databases
+![DIY vector_store.json vs Professional Vector DB](images/vector_db_comparison.jpg)
+
+#### B. ChromaDB Distance Metrics, HNSW Index & Disk Persistence
+![ChromaDB Distance Metrics, HNSW Index and Disk Persistence](images/chromadb_hnsw_persistence.jpg)
+
+#### C. How ChromaDB Fits Cleanly Into Our Agentic RAG Architecture
+```mermaid
+flowchart LR
+    U["👤 User Query"] --> A["🤖 AI Agent"]
+    A -->|"tool_call: search_knowledge_base"| T["🔧 tools.py"]
+    T -->|"search(query)"| E["🧠 Ollama Embedding (nomic-embed-text)"]
+    E -->|"768-D query vector"| C["🗄️ ChromaDB HNSW Index"]
+    C -->|"Top-K Closest Chunks (O(log N))"| T
+    T -->|"Grounded Context"| A
+    A -->|"Final Cited Answer"| U
+```
+
+---
+
+### 3. 🔍 Step-by-Step Concept Breakdown (In Lecture Order)
+
+#### A. Why Our DIY `vector_store.json` Hits a Wall at Scale
+In Modules 15 and 16, we saved chunks and embeddings inside a plain file: [`code/RAG/knowledge_base/vector_store.json`](../code/RAG/knowledge_base/vector_store.json). That taught us how RAG works under the hood—essentially, we built a **tiny toy vector database by hand**.
+
+However, compare our DIY JSON file against a real Vector Database:
+
+| Limitation in `vector_store.json` | How a Professional Vector Database Solves It |
+| :--- | :--- |
+| **1. Brute-Force Scan ($O(N)$):** Every query loops through *every* chunk vector one by one. Fast for 30 chunks, painfully slow for 10 million chunks. | **Fast Indexed Search ($O(\log N)$):** Builds an Approximate Nearest Neighbor (**ANN**) index (like HNSW) to jump straight to relevant vector neighborhoods in milliseconds. |
+| **2. Manual Math & Sorting:** You had to write NumPy `cosine_similarity()`, loop through scores, and sort top-$k$ results yourself. | **Built-in Search & Filtering:** Similarity scoring, top-$k$ ranking, and metadata filtering work out of the box in one `.query()` call. |
+| **3. Full Rebuild on 1 Edit:** Updating or adding a single paragraph in one file forces your script to re-read and re-embed *everything* cleanly from scratch. | **Incremental `upsert()`:** Insert new chunks or overwrite changed chunk IDs on disk without touching or re-embedding unchanged documents. |
+
+> [!TIP]
+> **💡 Bonus Tips — Vector Databases vs. JSON Files:**
+> - **Quick Summary:** A Vector Database stores vectors **and** maintains a smart search index on top of them so queries stay fast and single-record updates stay effortless.
+> - **Intuition (Hinglish):** *`vector_store.json` ek bina page-number wali diary jaisa hai — kuch bhi dhoondhne ke liye page 1 se end tak sab padhna padta hai. Vector DB ek proper library catalog aur index jaisa hai — seedha sahi shelf par pahuncha deta hai!*
+> - **Real-World Example:** If an e-commerce store has 5 million product descriptions and changes the price of 1 laptop, updating 1 ID via `upsert()` takes milliseconds instead of spending hours re-embedding all 5 million products.
+
+---
+
+#### B. 5 Popular Vector Databases in the Industry
+
+| Vector Database | Created By / Type | Best Known For | Setup Difficulty |
+| :--- | :--- | :--- | :--- |
+| **FAISS** *(Facebook AI Similarity Search)* | Meta / Open-Source Library | Ultra-fast C++/GPU vector similarity search in RAM or local disk | Medium (raw index management) |
+| **Chroma** | Open-Source Python-First DB | Clean developer API, local persistence (SQLite + HNSW), zero cloud setup | **Very Easy (Used Here!)** |
+| **Pinecone** | Managed Cloud SaaS | Fully hosted, serverless auto-scaling, zero infrastructure maintenance | Easy (requires API key & cloud account) |
+| **Qdrant** | Open-Source (Rust) | High-speed filtering + payloads, available local, Docker, or Cloud | Easy–Medium |
+| **Milvus** | Open-Source Distributed DB | Enterprise-scale distributed clusters handling billions of vectors | Higher (cluster/Docker setup) |
+
+---
+
+#### C. Stage 1: Your First ChromaDB Program (In-Memory + Default Model)
+With ChromaDB (`pip install chromadb`), storing and searching vectors takes just **4 simple calls**:
+
+1. **Create Client:** `chroma_client = chromadb.Client()` *(stores data temporarily in RAM)*.
+2. **Create Collection:** `collection = chroma_client.create_collection(name="my_collection")` *(think of a Collection like a SQL Table)*.
+3. **Add Documents:** `collection.add(ids=CHUNK_IDS, documents=CHUNKS)` — notice we passed **plain text strings**, not numbers! Chroma automatically runs its built-in default ONNX embedding model (`all-MiniLM-L6-v2`, 384-D) behind the scenes on first run.
+4. **Query:** `results = collection.query(query_texts=["When is production deployment allowed?"], n_results=1)` — Chroma embeds your query, searches the collection, and returns a dictionary containing nested lists:
+   - `results["ids"][0][0]` -> `"c1"`
+   - `results["documents"][0][0]` -> `"Deployments to production are allowed only on Tuesdays."`
+   - `results["distances"][0][0]` -> `0.5990` *(lower distance = closer match!)*
+
+> [!NOTE]
+> Notice ChromaDB returns **Distance**, whereas our Module 13–15 NumPy code returned **Similarity**!
+> - **Similarity:** Higher = better match (`1.0` = identical).
+> - **Distance:** Lower = better match (`0.0` = identical).
+
+---
+
+#### D. Choosing the Right Distance Metric (`l2`, `cosine`, `ip`)
+By default, ChromaDB creates every new collection with **`"l2"` (Euclidean Distance)** unless you configure it otherwise. Understanding all 3 supported metrics prevents subtle ranking bugs:
+
+| Metric Key | Full Name | What It Measures | Ideal Use Case |
+| :--- | :--- | :--- | :--- |
+| **`"l2"`** *(Default)* | Squared Euclidean Distance | Straight-line distance between two vector tips | Spatial coordinates or normalized fixed-scale vectors |
+| **`"cosine"`** *(Best for Text)* | Cosine Distance ($1 - \text{Cosine Similarity}$) | **Angle** between two vectors, ignoring length differences | **RAG & Text Embeddings** (e.g., short query vs. long paragraph) |
+| **`"ip"`** | Inner (Dot) Product | Vector alignment multiplied by vector magnitude | Recommendation systems where vector length represents importance |
+
+> [!TIP]
+> **💡 Bonus Tips — Cosine Distance vs. Similarity:**
+> - **Quick Summary:** In ChromaDB cosine space, $\text{Cosine Distance} = 1 - \text{Cosine Similarity}$, so `distance = 0.1756` means `similarity = 0.8244`.
+> - **Intuition (Hinglish):** *L2 do points ke beech seedhi doori (length + direction dono) dekhta hai, jabki Cosine sirf yeh dekhta hai ki dono arrows kis direction (angle) mein point kar rahe hain — isliye text search ke liye Cosine best hota hai!*
+> - **Real-World Example:** A 5-word search query and a 60-word policy paragraph talk about the exact same rule: their lengths differ hugely, yet their semantic **angle** is very tight!
+
+---
+
+#### E. Stage 2: Custom Ollama Embeddings + HNSW Indexing
+Instead of relying on Chroma's built-in 384-D model, you will often want your **own embedding model** (like our local 768-D `nomic-embed-text` via Ollama) so your vector store stays consistent with your stack.
+
+In ChromaDB `1.5.9`, we set Cosine distance on the HNSW index during collection creation:
+
+```python
+collection = chroma_client.create_collection(
+    name="my_collection_cosine",
+    configuration={"hnsw": {"space": "cosine"}},
+)
+```
+
+*(Older Chroma versions used `metadata={"hnsw:space": "cosine"}`; ChromaDB `1.5+` natively accepts `configuration={"hnsw": {"space": "cosine"}}`.)*
+
+Then we pass precomputed vectors directly to `add()` and `query()`:
+- `collection.add(ids=CHUNK_IDS, documents=CHUNKS, embeddings=chunk_embeddings)`
+- `collection.query(query_embeddings=[query_embedding], n_results=1)`
+
+##### What Is HNSW (*Hierarchical Navigable Small World*)?
+HNSW is the engine that makes vector databases blazing fast! Instead of checking all vectors in a flat list, HNSW builds a **multi-layered shortcut graph**:
+- **Top Layer (Express Highway):** Sparse connections spanning long distances across the entire dataset—quickly jumps to the right broad region.
+- **Middle Layers (Regional Roads):** Medium-range links narrowing down to the right cluster of topics.
+- **Bottom Layer (Exact Local Street):** Dense connections where the search walks step-by-step to find the exact top-$k$ nearest neighbors.
+
+That is why HNSW gives **Approximate Nearest Neighbor (ANN)** search in roughly $O(\log N)$ time instead of scanning millions of chunks one by one.
+
+---
+
+#### F. Stage 3: Persistent Storage on Disk & Incremental `upsert()`
+In-memory `chromadb.Client()` wipes everything when your Python script exits. For a real AI agent, you want vectors saved permanently to disk:
+
+1. **Switch Client:** Replace `chromadb.Client()` with `chromadb.PersistentClient(path=CHROMA_DB_PATH)`.
+2. **Safe Collection Re-Use:** Replace `create_collection(...)` with `get_or_create_collection(...)` so your script does not crash on the second run when the collection already exists!
+3. **Use `upsert()` Instead of `add()`:**
+   - If ID `"c1"` is new -> `upsert()` **inserts** it.
+   - If ID `"c1"` already exists -> `upsert()` **updates** its text & embedding cleanly in place without creating duplicates or rebuilding the whole database!
+
+When [`code/RAG/chroma_simple.py`](../code/RAG/chroma_simple.py) runs Stage 3, Chroma writes two things inside `code/RAG/chromadb_storage/` (git-ignored so generated binaries stay out of version control):
+- `chroma.sqlite3` — Stores collection schemas, chunk IDs, documents, and metadata.
+- `<collection-uuid>/` (`data_level0.bin`, `header.bin`, `length.bin`, `link_lists.bin`) — Stores the serialized HNSW graph index for instant reloading!
+
+> [!TIP]
+> **💡 Bonus Tips — Why `get_or_create_collection` + `upsert` Matter in Production:**
+> - **Quick Summary:** Combining `PersistentClient` + `get_or_create_collection()` + `upsert()` makes your ingestion pipeline safe to run repeatedly (**idempotent**).
+> - **Intuition (Hinglish):** *`add()` dobara chalane par duplicate ID error de sakta hai, aur `create_collection()` doosri baar crash ho jayega. Isliye production mein hamesha `get_or_create_collection()` + `upsert()` use karte hain — naya data ho toh add, purana change hua ho toh update, aur crash bilkul nahi!*
+> - **Real-World Example:** A nightly company HR sync job runs `upsert()` on updated policy files at 2 AM without wiping the existing database or re-embedding unchanged files.
+
+---
+
+#### G. How This Connects Back to Our AI Agent (`rag.py`)
+Notice how clean our Module 16 SRP separation is! Inside [`code/RAG/rag.py`](../code/RAG/rag.py), `tools.py` only calls `search(query, top_k=2)`. That means upgrading our Agentic RAG assistant to ChromaDB later only requires swapping `load_chunks()` + brute-force NumPy loop inside `rag.py` with `PersistentClient` + `collection.query(...)`—while `tools.py` and `simple_ai_assistant.py` do not need a single line changed!
+
+---
+
+### 4. 💻 Key Code Patterns ([`code/RAG/chroma_simple.py`](../code/RAG/chroma_simple.py))
+
+| Stage | Client & Collection API | Vector Source | Metric | Persistence |
+| :--- | :--- | :--- | :--- | :--- |
+| **Stage 1** | `chromadb.Client()` + `create_collection("my_collection")` | Built-in ONNX default | `l2` (Default) | RAM only |
+| **Stage 2** | `chromadb.Client()` + `configuration={"hnsw": {"space": "cosine"}}` | Ollama `nomic-embed-text` (768-D) | `cosine` | RAM only |
+| **Stage 3** | `chromadb.PersistentClient(path=...)` + `get_or_create_collection()` + `upsert()` | Ollama `nomic-embed-text` (768-D) | `cosine` | Disk (`chroma.sqlite3` + `.bin`) |
+
+---
+
+### 5. ❓ Technical Interview Questions & Answers
+
+**Q1: Why do production RAG systems move away from a JSON file (`vector_store.json`) to a Vector Database?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> A plain JSON file forces brute-force $O(N)$ linear scans over every vector in RAM, requires writing manual similarity/sorting code, and must be rebuilt completely when a single document changes. A Vector Database builds an ANN index (like HNSW) for fast $O(\log N)$ retrieval, handles similarity + metadata filtering natively, and supports incremental `upsert()` / `delete()` on disk.
+
+</details>
+
+**Q2: What does HNSW stand for, and why is it faster than exact search?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> **HNSW** stands for **Hierarchical Navigable Small World**. It organizes vectors into a multi-layer graph: sparse long-range links at the top layers quickly jump near the target cluster, and dense links at the bottom layer refine to the closest neighbors—achieving sub-millisecond Approximate Nearest Neighbor (ANN) lookup without scanning every vector.
+
+</details>
+
+**Q3: Why is `cosine` preferred over the default `l2` metric in ChromaDB for text RAG?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> Text queries are usually short while knowledge-base chunks can be longer, so embedding vectors can differ in magnitude or scale depending on the model. `cosine` compares the **angle** (semantic direction) between vectors rather than raw Euclidean straight-line distance (`l2`), keeping similarity ranking consistent across varying text lengths.
+
+</details>
+
+**Q4: How do `get_or_create_collection()` and `upsert()` make a Vector DB ingestion script production-safe?**
+<details>
+<summary>Click to reveal answer</summary>
+
+> `create_collection()` raises an error if the collection already exists on disk, whereas `get_or_create_collection()` safely opens an existing collection or creates it once. Similarly, `upsert()` inserts new IDs and updates changed IDs in place without failing on duplicate keys or creating duplicate chunk entries.
+
+</details>
+
+---
+
+### 6. 🧪 Live Verification & Test Matrix
+
+Tested locally on **Intel Core i3** running ChromaDB `1.5.9` and Ollama `nomic-embed-text:latest` via [`code/RAG/chroma_simple.py`](../code/RAG/chroma_simple.py) across two consecutive executions:
+
+| Verification Check | Observed Output (`Query: "When is production deployment allowed?"`) | Status |
+| :--- | :--- | :---: |
+| **Stage 1 (In-Memory Default + L2)** | Matched **`c1`** (`Deployments to production are allowed only on Tuesdays.`) — `L2 Distance: 0.5990` | ✅ **PASS** |
+| **Stage 2 (Ollama `nomic-embed-text` 768-D + Cosine HNSW)** | Generated 4 embeddings (`dim=768`) — Matched **`c1`** with `Cosine Distance: 0.1756` (`Cosine Similarity: 0.8244`) | ✅ **PASS** |
+| **Stage 3 — Run 1 (Cold Disk Persistence)** | `Records on Start: 0` -> `Records After Add: 4` -> Matched **`c1`** (`0.8244`); Created `chroma.sqlite3` + HNSW `.bin` files (`data_level0.bin`, `header.bin`, `length.bin`, `link_lists.bin`) | ✅ **PASS** |
+| **Stage 3 — Incremental Single-Chunk `upsert('c1')`** | `Records Total: 4` *(no duplicate created!)* — Updated Match: `Deployments to production are allowed only on Tuesdays (Tech Lead approval required).` (`Cosine Similarity: 0.8240`, `distance=0.1760`) | ✅ **PASS** |
+| **Stage 3 — Run 2 (Warm Disk Reload Check)** | Re-running script showed `Records on Start: 4` loaded immediately from disk and `Records After Add: 4` cleanly via `upsert()` | ✅ **PASS** |
+
+---

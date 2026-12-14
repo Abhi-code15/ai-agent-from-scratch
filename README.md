@@ -35,7 +35,8 @@ ai-agent-scratch/
 │       ├── rag.py                   # Module 16: Dedicated RAG engine (load_chunks & search)
 │       ├── tools.py                 # Module 16: Agent tools including search_knowledge_base()
 │       ├── simple_ai_assistant.py   # Module 16: Agentic RAG CLI assistant (unchanged loop + updated prompt)
-│       └── test_agent_rag.py        # Module 16: Automated Agentic RAG + weather routing verification
+│       ├── test_agent_rag.py        # Module 16: Automated Agentic RAG + weather routing verification
+│       └── chroma_simple.py         # Module 17: ChromaDB vector database demo (L2, Cosine HNSW & persistence)
 ├── notes/
 │   ├── README.md                    # Master notes directory index
 │   ├── foundation.md                # Modules 1–12 complete engineering notes
@@ -95,4 +96,7 @@ ai-agent-scratch/
    # Module 16 Full Agentic RAG Assistant:
    python code/RAG/simple_ai_assistant.py
    python code/RAG/test_agent_rag.py
+
+   # Module 17 Vector Database (ChromaDB + HNSW + Disk Persistence):
+   python code/RAG/chroma_simple.py
    ```
